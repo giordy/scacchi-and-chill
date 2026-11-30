@@ -2766,6 +2766,10 @@
     {
       "black": "fsgach",
       "createdAt": 1795848729574,
+      "lichess": {
+        "id": "xeCagUD8",
+        "status": "started"
+      },
       "round": "4",
       "url": "https://lichess.org/game/xeCagUD8",
       "white": "scarsoforteh"
