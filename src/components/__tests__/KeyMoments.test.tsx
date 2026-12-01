@@ -37,8 +37,8 @@ describe('KeyMoments', () => {
     // one dot per moment to jump to it, the arrows to go back and forth
     expect(html.match(/class="km-nav-dot /g)).toHaveLength(2);
     expect(html).toContain('disabled="" aria-label="Momento precedente"');
-    // and a button by the move's name, not among the arrows, to play the move again on the board
-    expect(html).toMatch(/km-viewer-titlebar"><strong [^]*?<\/strong><button type="button" class="km-replay" aria-label="Rivedi la mossa">/);
+    // and a button beside the count, not among the arrows, to play the move again on the board
+    expect(html).toMatch(/km-viewer-head-end"><button type="button" class="km-replay" aria-label="Rivedi la mossa">[^]*?<\/button><span>1 di 2<\/span>/);
     expect(html).not.toMatch(/km-nav"[^]*?Rivedi la mossa/);
   });
 

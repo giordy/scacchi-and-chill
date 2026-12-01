@@ -2576,6 +2576,7 @@ button.infotip-trigger.match-action.is-pending {
 
 .km-viewer-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
@@ -2589,16 +2590,11 @@ button.infotip-trigger.match-action.is-pending {
   font-size: 16px;
 }
 
-/* The move's name, with the button to play it again on its right */
-.km-viewer-titlebar {
+/* The button to play the move again, beside the count */
+.km-viewer-head-end {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
-}
-
-.km-viewer-titlebar .km-viewer-title {
-  flex: 1;
-  min-width: 0;
 }
 
 button.km-replay {
@@ -2614,6 +2610,8 @@ button.km-replay {
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
   line-height: 1.2;
   cursor: pointer;
 }

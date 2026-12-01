@@ -96,22 +96,23 @@ export function KeyMoments({
       </div>
       {step && (
         <div className={`km-viewer is-${step.m.kind}`}>
+          {/* The move again on the board, as a tap on the board does: a button says it can be done, up
+              in the head beside the count, so the move's name has the whole width and the button stays
+              away from the arrows that go from one moment to the next */}
           <div className="km-viewer-head">
             <span>{step.phase ?? ''}</span>
-            <span>
-              {at + 1} di {steps.length}
+            <span className="km-viewer-head-end">
+              <button type="button" className="km-replay" onClick={() => setReplays((n) => n + 1)} aria-label="Rivedi la mossa">
+                <span aria-hidden="true">{'\u21BB\uFE0E'}</span> Rivedi
+              </button>
+              <span>
+                {at + 1} di {steps.length}
+              </span>
             </span>
           </div>
-          {/* The move again on the board, as a tap on the board does: a button by the move's name says it
-              can be done, away from the arrows that go from one moment to the next */}
-          <div className="km-viewer-titlebar">
-            <strong className="km-viewer-title" aria-live="polite">
-              {step.m.title}
-            </strong>
-            <button type="button" className="km-replay" onClick={() => setReplays((n) => n + 1)} aria-label="Rivedi la mossa">
-              <span aria-hidden="true">{'\u21BB\uFE0E'}</span> Rivedi
-            </button>
-          </div>
+          <strong className="km-viewer-title" aria-live="polite">
+            {step.m.title}
+          </strong>
           <div
             className="km-board"
             onClick={() => setReplays((n) => n + 1)}
