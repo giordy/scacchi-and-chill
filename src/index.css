@@ -2665,6 +2665,12 @@ button.km-nav-btn {
   cursor: pointer;
 }
 
+/* Replay: a little apart from the arrows, its symbol smaller than theirs */
+button.km-nav-btn.is-replay {
+  margin-left: 4px;
+  font-size: 18px;
+}
+
 button.km-nav-btn:disabled {
   opacity: 0.35;
   cursor: default;

@@ -157,6 +157,10 @@ export function KeyMoments({
             <button type="button" className="km-nav-btn" onClick={() => go(at + 1)} disabled={at === steps.length - 1} aria-label="Momento successivo">
               ›
             </button>
+            {/* The move again on the board, as a tap on the board does: a button says it can be done */}
+            <button type="button" className="km-nav-btn is-replay" onClick={() => setReplays((n) => n + 1)} aria-label="Rivedi la mossa" title="Rivedi la mossa">
+              {'\u21BB\uFE0E'}
+            </button>
           </div>
           {showsBoth(step.m) && (
             <p className="km-note">
