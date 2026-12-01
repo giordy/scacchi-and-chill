@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseFenBoard } from '../lib/fen';
+import { boardMove, parseFenBoard } from '../lib/fen';
 import { GamePhase } from '../lib/phase';
 import { StauntonPiece } from './StauntonPiece';
 
@@ -58,14 +58,29 @@ function Coordinates() {
 }
 
 // faded: a picture rather than a real result (the starting position of a game still to play);
+// A piece sliding from one square to another: drawn on its target, moved back to where it came from
+// while the animation waits, then along with the arrow of its move (no CSS transform on a nested <svg>:
+// on its <g>)
+function Slide({ piece, from, to, className = '' }: { piece: string; from: [number, number]; to: [number, number]; className?: string }) {
+  const style = { '--mb-sx': `${(from[1] - to[1]) * 100}px`, '--mb-sy': `${(from[0] - to[0]) * 100}px` } as React.CSSProperties;
+  return (
+    <g className={`mb-slide ${className}`.trim()} style={style}>
+      <StauntonPiece piece={piece} x={to[1] * 100} y={to[0] * 100} size={100} />
+    </g>
+  );
+}
+
 // coords: the files and ranks on the board, for a board shown big;
-// animated: the arrows draw themselves one after the other when the board appears
+// move (uci, "e2e4"): a move made on the board, shown in the position after it;
+// animated: the move's pieces slide to their squares and the arrows draw themselves, one after the
+// other, when the board appears (with prefers-reduced-motion, the board as it ends)
 export function MiniBoard({
   fen,
   label,
   faded = false,
   arrows = [],
   coords = false,
+  move,
   animated = false,
 }: {
   fen: string;
@@ -73,21 +88,35 @@ export function MiniBoard({
   faded?: boolean;
   arrows?: BoardArrow[];
   coords?: boolean;
+  move?: string;
   animated?: boolean;
 }) {
   const board = parseFenBoard(fen);
   if (!board) return null;
+  const made = move ? boardMove(board, move) : null;
+  const moving = (r: number, c: number) => !!made?.slides.some((s) => s.from[0] === r && s.from[1] === c);
+  const taken = (r: number, c: number) => made?.taken?.[0] === r && made.taken[1] === c;
   return (
-    <svg className={`mini-board${faded ? ' is-faded' : ''}`} viewBox="0 0 800 800" role="img" aria-label={label}>
+    <svg className={`mini-board${faded ? ' is-faded' : ''}${animated ? ' is-animated' : ''}`} viewBox="0 0 800 800" role="img" aria-label={label}>
       {board.map((row, r) =>
-        row.map((piece, c) => (
-          <g key={`${r}-${c}`} transform={`translate(${c * 100} ${r * 100})`}>
-            <rect width="100" height="100" className={(r + c) % 2 === 0 ? 'mb-light' : 'mb-dark'} />
-            {piece && (
-              <StauntonPiece piece={piece} size={100} />
-            )}
-          </g>
-        ))
+        row.map((_, c) => <rect key={`${r}-${c}`} x={c * 100} y={r * 100} width="100" height="100" className={(r + c) % 2 === 0 ? 'mb-light' : 'mb-dark'} />)
+      )}
+      {board.map((row, r) =>
+        row.map((piece, c) =>
+          piece && !moving(r, c) ? (
+            <g key={`${r}-${c}`} className={taken(r, c) ? 'mb-taken' : undefined}>
+              <StauntonPiece piece={piece} x={c * 100} y={r * 100} size={100} />
+            </g>
+          ) : null
+        )
+      )}
+      {made?.slides.map((s, i) => (
+        <Slide key={`slide-${i}`} {...s} className={i === 0 && made.promotion ? 'mb-taken' : ''} />
+      ))}
+      {made?.promotion && (
+        <g className="mb-promoted">
+          <StauntonPiece piece={made.promotion} x={made.slides[0].to[1] * 100} y={made.slides[0].to[0] * 100} size={100} />
+        </g>
       )}
       {coords && <Coordinates />}
       {arrows.map((ar, i) => (

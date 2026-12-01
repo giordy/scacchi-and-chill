@@ -2632,6 +2632,7 @@ button.infotip-trigger.match-action.is-pending {
 }
 
 .km-board .mini-board {
+  cursor: pointer; /* a tap plays the move again */
   width: 100%;
   height: auto;
   aspect-ratio: 1;
@@ -2717,15 +2718,39 @@ button.km-nav-dot.is-current::after {
 .mb-arrow.is-best line { stroke: #3c9a68; }
 .mb-arrow.is-best polygon { fill: #3c9a68; }
 
+/* A move made on the board (MiniBoard's move): the piece taken, or the pawn that promotes, gone; the
+   piece it becomes in its place */
+.mini-board .mb-taken { opacity: 0; }
+
 /* An arrow drawing itself from its square to the target; the second one (the engine's move, beside the
    move played) starts once the first is drawn. Line and head share duration, delay and easing, so the
-   head stays on the tip of the line */
+   head stays on the tip of the line. The move's pieces slide along with the first arrow: the piece
+   taken fades as the piece arrives */
 .mb-arrow.is-animated line,
-.mb-arrow.is-animated polygon {
+.mb-arrow.is-animated polygon,
+.mini-board.is-animated .mb-slide,
+.mini-board.is-animated .mb-taken,
+.mini-board.is-animated .mb-promoted {
   animation-duration: 0.55s;
   animation-delay: calc(0.15s + var(--mb-order, 0) * 0.65s);
   animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
   animation-fill-mode: both;
+}
+.mini-board.is-animated .mb-slide { animation-name: mb-piece-slide; }
+.mini-board.is-animated .mb-taken { animation-name: mb-piece-out; }
+.mini-board.is-animated .mb-slide.mb-taken { animation-name: mb-piece-slide, mb-piece-out; }
+.mini-board.is-animated .mb-promoted { animation-name: mb-piece-in; }
+@keyframes mb-piece-slide {
+  from { transform: translate(var(--mb-sx), var(--mb-sy)); }
+  to { transform: none; }
+}
+@keyframes mb-piece-out {
+  from, 75% { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes mb-piece-in {
+  from, 75% { opacity: 0; }
+  to { opacity: 1; }
 }
 .mb-arrow.is-animated line {
   stroke-dasharray: 1 1;
@@ -2747,7 +2772,10 @@ button.km-nav-dot.is-current::after {
 }
 @media (prefers-reduced-motion: reduce) {
   .mb-arrow.is-animated line,
-  .mb-arrow.is-animated polygon {
+  .mb-arrow.is-animated polygon,
+  .mini-board.is-animated .mb-slide,
+  .mini-board.is-animated .mb-taken,
+  .mini-board.is-animated .mb-promoted {
     animation: none;
   }
 }

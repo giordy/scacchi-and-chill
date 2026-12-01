@@ -28,8 +28,8 @@ describe('KeyMoments', () => {
     expect(html).toContain('5. \u2658\uFE0Ec3 · La mossa di Anna');
     expect(html).not.toContain('La svolta</strong>');
     expect(html.match(/class="mini-board/g)).toHaveLength(1);
-    // the players by their side of the board, Black above and White below, the one to move marked
-    expect(html).toMatch(/km-player"><span class="dot b"[^]*?km-player-name">Bruno<[^]*?<svg class="mini-board[^]*?km-player is-to-move"><span class="dot w"[^]*?km-player-name">Anna<\/span><span class="km-to-move">ha la mossa/);
+    // the players by their side of the board, Black above and White below, the one who moves marked
+    expect(html).toMatch(/km-player"><span class="dot b"[^]*?km-player-name">Bruno<[^]*?<svg class="mini-board[^]*?km-player is-to-move"><span class="dot w"[^]*?km-player-name">Anna<\/span><span class="km-to-move">muove/);
     // with the files and ranks, each in the colour of the other square
     expect(html).toContain('<text x="94" y="792" text-anchor="end" class="on-dark">a</text>');
     expect(html).toContain('<text x="6" y="26" class="on-light">8</text>');
@@ -42,6 +42,13 @@ describe('KeyMoments', () => {
   it('draws the arrows of a turn one after the other: the move played, then the engine\'s', () => {
     const turn = renderToStaticMarkup(<KeyMoments analysis={{ ...analysis, best: [] }} names={{ white: 'Anna', black: 'Bruno' }} />);
     expect(turn).toMatch(/<g class="mb-arrow is-played is-animated" style="[^"]*--mb-order:0"><line [^>]*pathLength="1"[^]*<g class="mb-arrow is-best is-animated" style="[^"]*--mb-order:1">/);
+  });
+
+  it('plays the move on the board: the piece slides from its square to the target', () => {
+    // 5. Nc3, the first moment: the knight drawn on c3, sliding there from b1
+    expect(html).toContain('<g class="mb-slide" style="--mb-sx:-100px;--mb-sy:200px"><svg x="200" y="500"');
+    expect(html).toContain('class="mini-board is-animated"');
+    expect(html).toContain('aria-label="Posizione dopo 5.');
   });
 
   it('tells an older analysis, without the facts, in plain words', () => {

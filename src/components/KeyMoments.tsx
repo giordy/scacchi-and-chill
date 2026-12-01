@@ -7,13 +7,13 @@ import { ColorDot } from './PresenceDot';
 
 type Mark = { ply: number; kind: MomentText['kind'] };
 
-// A player's name by their side of the board, as on Lichess; the one to move marked
+// A player's name by their side of the board, as on Lichess; the one who makes the move marked
 function PlayerBar({ color, name, toMove }: { color: 'w' | 'b'; name: string; toMove: boolean }) {
   return (
     <div className={`km-player${toMove ? ' is-to-move' : ''}`}>
       <ColorDot color={color} now={0} name={name} />
       <span className="km-player-name">{name}</span>
-      {toMove && <span className="km-to-move">ha la mossa</span>}
+      {toMove && <span className="km-to-move">muove</span>}
     </div>
   );
 }
@@ -71,6 +71,8 @@ export function KeyMoments({
   const story = storyOf(analysis, names, state);
   const steps = story.phases.flatMap((p) => p.moments.map((m) => ({ m, phase: p.title })));
   const [chosen, setAt] = useState(0);
+  // A tap on the board plays the move again
+  const [replays, setReplays] = useState(0);
   // The analysis may change while the replay is open (analysed again, with fewer moments)
   const at = Math.max(0, Math.min(chosen, steps.length - 1));
   const go = (i: number) => setAt(Math.max(0, Math.min(steps.length - 1, i)));
@@ -105,6 +107,7 @@ export function KeyMoments({
           </strong>
           <div
             className="km-board"
+            onClick={() => setReplays((n) => n + 1)}
             onTouchStart={(e) => {
               const t = e.touches[0];
               touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : null;
@@ -120,8 +123,17 @@ export function KeyMoments({
           >
             {/* White at the bottom, as on the board: Black's name above it, White's below */}
             <PlayerBar color="b" name={names.black} toMove={step.m.moment.color === 'black'} />
-            {/* Keyed by the moment: a new board for each, so its arrows draw themselves again */}
-            <MiniBoard key={step.m.key} fen={step.m.moment.fen} label={`Posizione prima di ${step.m.title}`} arrows={arrowsOf(step.m)} coords animated />
+            {/* The move played slides on the board with its arrow, the engine's arrow after it. Keyed by the
+                moment and the replays: a new board for each, so it plays again */}
+            <MiniBoard
+              key={`${step.m.key}#${replays}`}
+              fen={step.m.moment.fen}
+              move={step.m.moment.uci}
+              label={`Posizione dopo ${step.m.title}`}
+              arrows={arrowsOf(step.m)}
+              coords
+              animated
+            />
             <PlayerBar color="w" name={names.white} toMove={step.m.moment.color === 'white'} />
           </div>
           <p className="km-viewer-text">{step.m.text}</p>
