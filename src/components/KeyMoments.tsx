@@ -102,9 +102,16 @@ export function KeyMoments({
               {at + 1} di {steps.length}
             </span>
           </div>
-          <strong className="km-viewer-title" aria-live="polite">
-            {step.m.title}
-          </strong>
+          {/* The move again on the board, as a tap on the board does: a button by the move's name says it
+              can be done, away from the arrows that go from one moment to the next */}
+          <div className="km-viewer-titlebar">
+            <strong className="km-viewer-title" aria-live="polite">
+              {step.m.title}
+            </strong>
+            <button type="button" className="km-replay" onClick={() => setReplays((n) => n + 1)} aria-label="Rivedi la mossa">
+              <span aria-hidden="true">{'\u21BB\uFE0E'}</span> Rivedi
+            </button>
+          </div>
           <div
             className="km-board"
             onClick={() => setReplays((n) => n + 1)}
@@ -156,10 +163,6 @@ export function KeyMoments({
             </div>
             <button type="button" className="km-nav-btn" onClick={() => go(at + 1)} disabled={at === steps.length - 1} aria-label="Momento successivo">
               ›
-            </button>
-            {/* The move again on the board, as a tap on the board does: a button says it can be done */}
-            <button type="button" className="km-nav-btn is-replay" onClick={() => setReplays((n) => n + 1)} aria-label="Rivedi la mossa" title="Rivedi la mossa">
-              {'\u21BB\uFE0E'}
             </button>
           </div>
           {showsBoth(step.m) && (
