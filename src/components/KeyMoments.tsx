@@ -129,6 +129,7 @@ export function KeyMoments({
               key={`${step.m.key}#${replays}`}
               fen={step.m.moment.fen}
               move={step.m.moment.uci}
+              mate={step.m.moment.san.includes('#')}
               label={`Posizione dopo ${step.m.title}`}
               arrows={arrowsOf(step.m)}
               coords

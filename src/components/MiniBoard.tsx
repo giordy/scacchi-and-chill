@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { boardMove, parseFenBoard } from '../lib/fen';
 import { GamePhase } from '../lib/phase';
 import { StauntonPiece } from './StauntonPiece';
@@ -58,6 +58,15 @@ function Coordinates() {
 }
 
 // faded: a picture rather than a real result (the starting position of a game still to play);
+// The square of a piece on the board, as [row, column]
+function findPiece(board: (string | null)[][], piece: string): [number, number] | null {
+  for (let r = 0; r < 8; r++) {
+    const c = board[r].indexOf(piece);
+    if (c >= 0) return [r, c];
+  }
+  return null;
+}
+
 // A piece sliding from one square to another: drawn on its target, moved back to where it came from
 // while the animation waits, then along with the arrow of its move (no CSS transform on a nested <svg>:
 // on its <g>)
@@ -72,6 +81,7 @@ function Slide({ piece, from, to, className = '' }: { piece: string; from: [numb
 
 // coords: the files and ranks on the board, for a board shown big;
 // move (uci, "e2e4"): a move made on the board, shown in the position after it;
+// mate: that move gives checkmate, the king it mates in a red glow once the piece has arrived;
 // animated: the move's pieces slide to their squares and the arrows draw themselves, one after the
 // other, when the board appears (with prefers-reduced-motion, the board as it ends)
 export function MiniBoard({
@@ -81,6 +91,7 @@ export function MiniBoard({
   arrows = [],
   coords = false,
   move,
+  mate = false,
   animated = false,
 }: {
   fen: string;
@@ -89,17 +100,35 @@ export function MiniBoard({
   arrows?: BoardArrow[];
   coords?: boolean;
   move?: string;
+  mate?: boolean;
   animated?: boolean;
 }) {
+  // The glow's gradient needs an id of its own on each board
+  const glowId = `mb-mate-${useId().replace(/:/g, '')}`;
   const board = parseFenBoard(fen);
   if (!board) return null;
   const made = move ? boardMove(board, move) : null;
   const moving = (r: number, c: number) => !!made?.slides.some((s) => s.from[0] === r && s.from[1] === c);
   const taken = (r: number, c: number) => made?.taken?.[0] === r && made.taken[1] === c;
+  // The king mated: the other side's, which the move does not move
+  const mover = made?.slides[0].piece;
+  const mated = mate && mover ? findPiece(board, mover === mover.toUpperCase() ? 'k' : 'K') : null;
   return (
     <svg className={`mini-board${faded ? ' is-faded' : ''}${animated ? ' is-animated' : ''}`} viewBox="0 0 800 800" role="img" aria-label={label}>
       {board.map((row, r) =>
         row.map((_, c) => <rect key={`${r}-${c}`} x={c * 100} y={r * 100} width="100" height="100" className={(r + c) % 2 === 0 ? 'mb-light' : 'mb-dark'} />)
+      )}
+      {mated && (
+        <g className="mb-mate">
+          <defs>
+            <radialGradient id={glowId}>
+              <stop offset="0%" stopColor="#ff2a1a" stopOpacity="1" />
+              <stop offset="35%" stopColor="#e3261a" stopOpacity="1" />
+              <stop offset="95%" stopColor="#a90000" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect x={mated[1] * 100} y={mated[0] * 100} width="100" height="100" fill={`url(#${glowId})`} />
+        </g>
       )}
       {board.map((row, r) =>
         row.map((piece, c) =>

@@ -51,6 +51,14 @@ describe('KeyMoments', () => {
     expect(html).toContain('aria-label="Posizione dopo 5.');
   });
 
+  it('marks the king mated in red, and only on a mate', () => {
+    // Fool's mate: 2... Qh4#, the white king on e1
+    const finish = { ply: 4, color: 'black', san: 'Qh4#', uci: 'd8h4', fen: 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2' } as GameAnalysis['finish'];
+    const mate = renderToStaticMarkup(<KeyMoments analysis={{ ...analysis, turns: [], best: [], finish }} names={{ white: 'Anna', black: 'Bruno' }} />);
+    expect(mate).toMatch(/<g class="mb-mate">[^]*?<rect x="400" y="700" width="100" height="100" fill="url\(#mb-mate-/);
+    expect(html).not.toContain('mb-mate');
+  });
+
   it('tells an older analysis, without the facts, in plain words', () => {
     const v1 = renderToStaticMarkup(<KeyMoments analysis={{ ...analysis, v: 1, phases: undefined }} names={{ white: 'Anna', black: 'Bruno' }} />);
     expect(v1).toContain('Anna trova \u2658\uFE0Ec3, la mossa che tiene l&#x27;equilibrio.');
