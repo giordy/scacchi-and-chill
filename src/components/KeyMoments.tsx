@@ -120,7 +120,8 @@ export function KeyMoments({
           >
             {/* White at the bottom, as on the board: Black's name above it, White's below */}
             <PlayerBar color="b" name={names.black} toMove={step.m.moment.color === 'black'} />
-            <MiniBoard fen={step.m.moment.fen} label={`Posizione prima di ${step.m.title}`} arrows={arrowsOf(step.m)} coords />
+            {/* Keyed by the moment: a new board for each, so its arrows draw themselves again */}
+            <MiniBoard key={step.m.key} fen={step.m.moment.fen} label={`Posizione prima di ${step.m.title}`} arrows={arrowsOf(step.m)} coords animated />
             <PlayerBar color="w" name={names.white} toMove={step.m.moment.color === 'white'} />
           </div>
           <p className="km-viewer-text">{step.m.text}</p>

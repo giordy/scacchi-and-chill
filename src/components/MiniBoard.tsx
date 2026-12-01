@@ -14,8 +14,10 @@ export interface BoardArrow {
 
 const centre = (sq: string) => ({ x: (sq.charCodeAt(0) - 97) * 100 + 50, y: (56 - sq.charCodeAt(1)) * 100 + 50 });
 
-// A straight arrow with its head drawn as a triangle (no <marker>: its id would clash between boards)
-function Arrow({ from, to, kind }: BoardArrow) {
+// A straight arrow with its head drawn as a triangle (no <marker>: its id would clash between boards).
+// Animated, it draws itself from its square to the target: the line grows (its dash, over a pathLength
+// of 1) while the head slides with its tip, both on the same timing; order staggers the arrows of a board
+function Arrow({ from, to, kind, animated, order }: BoardArrow & { animated: boolean; order: number }) {
   const a = centre(from);
   const b = centre(to);
   const len = Math.hypot(b.x - a.x, b.y - a.y);
@@ -25,9 +27,12 @@ function Arrow({ from, to, kind }: BoardArrow) {
   const head = 34;
   const end = { x: b.x - ux * head, y: b.y - uy * head };
   const side = { x: -uy * 26, y: ux * 26 };
+  const motion = animated
+    ? ({ '--mb-dx': `${(a.x - end.x).toFixed(1)}px`, '--mb-dy': `${(a.y - end.y).toFixed(1)}px`, '--mb-order': order } as React.CSSProperties)
+    : undefined;
   return (
-    <g className={`mb-arrow is-${kind}`}>
-      <line x1={a.x} y1={a.y} x2={end.x} y2={end.y} strokeWidth="16" strokeLinecap="round" />
+    <g className={`mb-arrow is-${kind}${animated ? ' is-animated' : ''}`} style={motion}>
+      <line x1={a.x} y1={a.y} x2={end.x} y2={end.y} strokeWidth="16" strokeLinecap="round" pathLength={animated ? 1 : undefined} />
       <polygon points={`${b.x},${b.y} ${end.x + side.x},${end.y + side.y} ${end.x - side.x},${end.y - side.y}`} />
     </g>
   );
@@ -53,19 +58,22 @@ function Coordinates() {
 }
 
 // faded: a picture rather than a real result (the starting position of a game still to play);
-// coords: the files and ranks on the board, for a board shown big
+// coords: the files and ranks on the board, for a board shown big;
+// animated: the arrows draw themselves one after the other when the board appears
 export function MiniBoard({
   fen,
   label,
   faded = false,
   arrows = [],
   coords = false,
+  animated = false,
 }: {
   fen: string;
   label: string;
   faded?: boolean;
   arrows?: BoardArrow[];
   coords?: boolean;
+  animated?: boolean;
 }) {
   const board = parseFenBoard(fen);
   if (!board) return null;
@@ -82,8 +90,8 @@ export function MiniBoard({
         ))
       )}
       {coords && <Coordinates />}
-      {arrows.map((ar) => (
-        <Arrow key={`${ar.kind}-${ar.from}${ar.to}`} {...ar} />
+      {arrows.map((ar, i) => (
+        <Arrow key={`${ar.kind}-${ar.from}${ar.to}`} {...ar} animated={animated} order={i} />
       ))}
     </svg>
   );

@@ -39,6 +39,11 @@ describe('KeyMoments', () => {
     expect(html).toContain('disabled="" aria-label="Momento precedente"');
   });
 
+  it('draws the arrows of a turn one after the other: the move played, then the engine\'s', () => {
+    const turn = renderToStaticMarkup(<KeyMoments analysis={{ ...analysis, best: [] }} names={{ white: 'Anna', black: 'Bruno' }} />);
+    expect(turn).toMatch(/<g class="mb-arrow is-played is-animated" style="[^"]*--mb-order:0"><line [^>]*pathLength="1"[^]*<g class="mb-arrow is-best is-animated" style="[^"]*--mb-order:1">/);
+  });
+
   it('tells an older analysis, without the facts, in plain words', () => {
     const v1 = renderToStaticMarkup(<KeyMoments analysis={{ ...analysis, v: 1, phases: undefined }} names={{ white: 'Anna', black: 'Bruno' }} />);
     expect(v1).toContain('Anna trova \u2658\uFE0Ec3, la mossa che tiene l&#x27;equilibrio.');

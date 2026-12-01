@@ -2717,6 +2717,41 @@ button.km-nav-dot.is-current::after {
 .mb-arrow.is-best line { stroke: #3c9a68; }
 .mb-arrow.is-best polygon { fill: #3c9a68; }
 
+/* An arrow drawing itself from its square to the target; the second one (the engine's move, beside the
+   move played) starts once the first is drawn. Line and head share duration, delay and easing, so the
+   head stays on the tip of the line */
+.mb-arrow.is-animated line,
+.mb-arrow.is-animated polygon {
+  animation-duration: 0.55s;
+  animation-delay: calc(0.15s + var(--mb-order, 0) * 0.65s);
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+.mb-arrow.is-animated line {
+  stroke-dasharray: 1 1;
+  animation-name: mb-arrow-draw;
+}
+.mb-arrow.is-animated polygon {
+  animation-name: mb-arrow-head;
+}
+/* Hidden while it waits: a dash of no length still shows its round cap */
+@keyframes mb-arrow-draw {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  10% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes mb-arrow-head {
+  from { transform: translate(var(--mb-dx), var(--mb-dy)); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mb-arrow.is-animated line,
+  .mb-arrow.is-animated polygon {
+    animation: none;
+  }
+}
+
 .km-note {
   margin: 0;
   font-size: 12px;
