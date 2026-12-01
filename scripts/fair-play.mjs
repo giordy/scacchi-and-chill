@@ -3,7 +3,8 @@
 // writes a report for the organizer only. Nothing is saved on Firestore or shown on the site.
 // The numbers are hints, never proof: few games, correspondence play (where the Lichess opening
 // explorer may be allowed) and a player who improves fast can all move them.
-// Needs Stockfish (STOCKFISH names another binary).
+// Needs Stockfish: STOCKFISH names the binary, as for scripts/analyse-games.mjs (the site's analysis
+// uses the official Stockfish 19 build, see .github/workflows/sync-results.yml).
 // Usage: node scripts/fair-play.mjs [--nodes 800000] [--workers 4] [--from-move 11] [--out fair-play]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -119,7 +120,8 @@ async function searchGame(e, game, cacheDir) {
   try {
     cached = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {}
-  if (cached?.nodes !== NODES) cached = null;
+  // A search made with another engine or depth is done again
+  if (cached?.nodes !== NODES || cached?.engine !== e.name) cached = null;
   const positions = cached?.positions ?? [];
   const chess = new Chess();
   for (let i = 0; i <= moves.length; i++) {
@@ -134,7 +136,7 @@ async function searchGame(e, game, cacheDir) {
     const out = await e.ask(`go nodes ${NODES}`, (l) => l.startsWith('bestmove'));
     positions[i] = { lines: parseLines(out), legal: chess.moves().length };
   }
-  fs.writeFileSync(file, JSON.stringify({ id: game.id, nodes: NODES, moves, positions }));
+  fs.writeFileSync(file, JSON.stringify({ id: game.id, engine: e.name, nodes: NODES, moves, positions }));
   return positions;
 }
 
@@ -211,7 +213,7 @@ const cells = (s) => [s.moves, s.inPlay, `${f0(s.top1)}%`, `${f0(s.top3)}%`, f0(
 const date = (ms) => new Date(ms).toISOString().slice(0, 10);
 const result = (g, color) => (g.winner ? (g.winner === color ? 'vinta' : 'persa') : ['draw', 'stalemate'].includes(g.status) ? 'patta' : g.status === 'started' ? 'in corso' : g.status);
 
-function report(entries, nameOf) {
+function report(entries, nameOf, engineName) {
   const players = new Map();
   for (const e of entries) {
     for (const color of ['white', 'black']) {
@@ -224,7 +226,7 @@ function report(entries, nameOf) {
   const label = (h) => (nameOf[h] ? `${nameOf[h]} (${h})` : h);
   const L = [];
   L.push('# Controllo fair play (privato)', '');
-  L.push(`Stockfish, ${NODES.toLocaleString('it-IT')} nodi a posizione. Contano le mosse dalla ${FROM_MOVE}ª in poi, non forzate.`);
+  L.push(`${engineName}, ${NODES.toLocaleString('it-IT')} nodi a posizione. Contano le mosse dalla ${FROM_MOVE}ª in poi, non forzate.`);
   L.push(`«In gioco»: posizioni in cui chi muove ha tra il ${IN_PLAY[0]}% e l'${IN_PLAY[1]}% di possibilità (né vinte né perse); «Come il motore», «Tra le prime 3», perdita media e precisione contano solo quelle.`);
   L.push(`«Mosse uniche»: posizioni in cui la mossa migliore vale almeno ${ONLY_MOVE_GAP} punti di possibilità più della seconda; trovata = giocata quella o una che perde meno di 3 punti.`);
   L.push(`Errori: mosse che perdono almeno ${MISTAKE} punti di possibilità; svarioni almeno ${BLUNDER}.`);
@@ -272,11 +274,13 @@ async function main() {
 
   const queue = [...games];
   const results = new Map();
+  let engineName = 'Stockfish';
   let done = 0;
   const started = Date.now();
   await Promise.all(
     Array.from({ length: WORKERS }, async () => {
       const e = await startEngine();
+      engineName = e.name;
       e.send(`setoption name MultiPV value ${MULTI_PV}`);
       await e.ask('isready', (l) => l === 'readyok');
       try {
@@ -292,7 +296,7 @@ async function main() {
   );
 
   const entries = games.map((g) => ({ game: g, season: seasonOf.get(g.id), moves: movesOf(g, results.get(g.id)) }));
-  const md = report(entries, names(data));
+  const md = report(entries, names(data), engineName);
   fs.writeFileSync(path.join(OUT, 'report.md'), md);
   fs.writeFileSync(
     path.join(OUT, 'moves.json'),
