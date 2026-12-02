@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeMoves, EngineMatchGame, filterGames, gamesOf, parseSeasonGames, playerRows, pooled, resultFor, summarize, wilson } from '../engineMatch';
+import { dayStart, decodeMoves, EngineMatchGame, filterGames, gamesOf, parseIndex, parseSeasonGames, playerRows, pooled, resultFor, summarize, wilson } from '../engineMatch';
 // @ts-expect-error a Node script without types
 import { bandOf, encodeMoves, FROM_MOVE, isAnalysable, markNonObvious, movesOf, namesOf, tournamentGames } from '../../../scripts/fair-play.mjs';
 
@@ -239,5 +239,72 @@ describe('parseSeasonGames', () => {
     expect(parseSeasonGames(JSON.stringify([ok, { id: 'x' }, null]))).toEqual([ok]);
     expect(parseSeasonGames('not json')).toEqual([]);
     expect(parseSeasonGames(undefined)).toEqual([]);
+  });
+});
+
+describe('edge cases', () => {
+  const opening = Array.from({ length: 20 }, (_, i) => rec(i + 1));
+  const lateMoves = (n: number, o: (i: number) => Record<string, unknown>) => [...opening, ...Array.from({ length: n }, (_, i) => ({ ...rec(21 + i), ...o(i) }))];
+
+  it('sorts a 0% of real choices above no real choice at all, then by name', () => {
+    const games = [
+      // anna (White): 20 positions, real choices all missed; bruno (Black): 20 positions, no real choice
+      game('g1', 'anna', 'bruno', lateMoves(40, (i) => ({ top1: false, choice: i % 2 === 0 }))),
+      // carla and dario: the same, so they tie and go by name
+      game('g2', 'dario', 'carla', lateMoves(40, () => ({ top1: false }))),
+    ];
+    expect(playerRows(games, 11).map((r) => r.player)).toEqual(['anna', 'bruno', 'carla', 'dario']);
+  });
+
+  it('calls a finished game without a winner a draw, whatever the status', () => {
+    const g = game('g1', 'a', 'b', [rec(1)], { winner: undefined, status: 'outoftime' });
+    expect(resultFor(g, 'white')).toBe('patta');
+    expect(resultFor({ ...g, status: 'timeout' }, 'black')).toBe('patta');
+  });
+
+  it('reads a day from a date field in local time', () => {
+    expect(dayStart('2026-09-01')).toBe(new Date(2026, 8, 1).getTime());
+    expect(dayStart('')).toBeUndefined();
+    expect(dayStart('1/9/2026')).toBeUndefined();
+    // A game created just after local midnight counts from that day
+    const g = game('g1', 'a', 'b', [rec(1)], { at: new Date(2026, 8, 1, 0, 30).getTime() });
+    expect(filterGames([g], { since: dayStart('2026-09-01') })).toHaveLength(1);
+    expect(filterGames([g], { since: dayStart('2026-09-02') })).toHaveLength(0);
+  });
+});
+
+describe('parseIndex', () => {
+  it('reads a saved index, with defaults for what is missing', () => {
+    const index = parseIndex({
+      at: '2026-12-02T10:00:00Z',
+      seasons: [
+        { key: 'current', label: 'Stagione 2', doc: 'fairPlay-current' },
+        { key: 'stagione-1', doc: 'fairPlay-stagione-1' }, // no label: the key
+        { key: 'àccent', label: 'Old', doc: 'fairPlay-àccent' }, // any id Firestore takes
+        { key: 'x', doc: 'other/fairPlay-x' }, // not one of ours
+        { doc: 'fairPlay-y' }, // no key
+      ],
+      names: { anna: 'Anna', bruno: 3 },
+      band: [{ nodes: 50000, match: 77, choice: 65 }, { nodes: 1, match: 'x' }],
+    });
+    expect(index).toEqual({
+      at: '2026-12-02T10:00:00Z',
+      engine: 'Stockfish',
+      nodes: 0,
+      fromMove: 11,
+      names: { anna: 'Anna' },
+      band: [{ nodes: 50000, match: 77, choice: 65 }],
+      seasons: [
+        { key: 'current', label: 'Stagione 2', doc: 'fairPlay-current' },
+        { key: 'stagione-1', label: 'stagione-1', doc: 'fairPlay-stagione-1' },
+        { key: 'àccent', label: 'Old', doc: 'fairPlay-àccent' },
+      ],
+    });
+  });
+
+  it('reads nothing from a document without an analysis', () => {
+    expect(parseIndex(undefined)).toBeNull();
+    expect(parseIndex({ seasons: [] })).toBeNull();
+    expect(parseIndex({ at: 'x' })).toBeNull();
   });
 });

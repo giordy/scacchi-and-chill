@@ -97,3 +97,24 @@ describe('games of a replaced place, by who played them', () => {
     expect(careerOf('gredip', [archive])[0]).toMatchObject({ place: null, played: 2, points: 0, replacedBy: { handle: 'matepaco' } });
   });
 });
+
+describe('a late substitute in the archive', () => {
+  it("keeps the substitute's first round, so the games before it go back to who left", () => {
+    const withdrawals = [
+      { handle: 'bruno', name: 'Bruno', at: '2026-11-01', played: 2, total: 4, mode: 'forfeit' as const, forfeits: [{ round: '3', white: 'bruno', black: 'dario' }] },
+      { handle: 'bruno', name: 'Bruno', at: '2026-11-20', played: 2, total: 4, mode: 'replaced' as const, replacedBy: { handle: 'zeno', name: 'Zeno' }, late: true as const, fromRound: '4' },
+    ];
+    const [, late] = departuresOf(withdrawals);
+    expect(late).toEqual({ handle: 'bruno', name: 'Bruno', mode: 'replaced', replacedBy: { handle: 'zeno', name: 'Zeno' }, late: true, fromRound: '4' });
+    // Zeno never played: Bruno's games and the forfeit of round 3 are still Bruno's
+    const standings = [{ handle: 'zeno', name: 'Zeno', played: 3, won: 2, drawn: 0, lost: 1, points: 2 }];
+    const games = [
+      { round: '1', white: 'zeno', black: 'anna', result: '1-0' as const },
+      { round: '2', white: 'carla', black: 'zeno', result: '0-1' as const },
+      { round: '3', white: 'zeno', black: 'dario', result: '0-1' as const, status: 'forfeit' },
+    ];
+    const rows = ownRows(standings, departuresOf(withdrawals), games);
+    expect(rows.find((r) => r.handle === 'zeno')).toMatchObject({ played: 0, points: 0 });
+    expect(rows.find((r) => r.handle === 'bruno')).toMatchObject({ played: 3, won: 2, lost: 1, points: 2 });
+  });
+});

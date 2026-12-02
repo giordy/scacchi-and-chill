@@ -14,6 +14,7 @@ import {
   pooled,
   resultFor,
   summarize,
+  dayStart,
   wilson,
 } from '../../lib/engineMatch';
 import { assess, fairPlayReportHtml, VERDICT_TEXT } from '../../lib/fairPlayReport';
@@ -59,7 +60,14 @@ export function FairPlaySection({ title }: { title: string }) {
       )}
       {state === 'empty' && <p className="note note-top-xs">Nessuna analisi salvata: falla partire da GitHub.</p>}
       {state === 'error' && <p className="note note-top-xs">Lettura non riuscita: riprova tra poco.</p>}
-      {state === 'ready' && data && <FairPlayAnalysis index={data.index} games={data.games} title={title} />}
+      {state === 'ready' && data && (
+        <>
+          <button type="button" className="secondary btn-mini" onClick={load}>
+            Rileggi l'analisi
+          </button>
+          <FairPlayAnalysis index={data.index} games={data.games} title={title} />
+        </>
+      )}
     </div>
   );
 }
@@ -75,11 +83,12 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
   const [player, setPlayer] = useState('');
   const [gameId, setGameId] = useState('');
   const nameOf = (h: string) => index.names[h.toLowerCase()] ?? h;
+  const sinceMs = since ? dayStart(since) : undefined;
   const fromMove = index.fromMove;
 
   const shown = useMemo(
-    () => filterGames(games, { season: season || undefined, since: since ? Date.parse(since) : undefined }),
-    [games, season, since]
+    () => filterGames(games, { season: season || undefined, since: sinceMs }),
+    [games, season, sinceMs]
   );
   const rows = useMemo(() => playerRows(shown, fromMove), [shown, fromMove]);
   const all = useMemo(() => pooled(rows), [rows]);
@@ -89,15 +98,15 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
   // For the Lichess message: every finished game of the player, and the same seasons before the period
   const allMine = useMemo(() => (player ? gamesOf(player, filterGames(games, {}), fromMove) : []), [player, games, fromMove]);
   const before = useMemo(() => {
-    if (!player || !since) return undefined;
-    const earlier = filterGames(games, { season: season || undefined }).filter((g) => g.at < Date.parse(since));
+    if (!player || sinceMs === undefined) return undefined;
+    const earlier = filterGames(games, { season: season || undefined }).filter((g) => g.at < sinceMs!);
     return summarize(gamesOf(player, earlier, fromMove).flatMap((g) => g.moves), fromMove);
-  }, [player, games, season, since, fromMove]);
+  }, [player, games, season, sinceMs, fromMove]);
 
   // The report of the player for the period shown: a standalone page, opened or downloaded
   const report = () => {
     const label = season || 'tutte le stagioni';
-    const period = since ? `${label}, partite dal ${new Date(since).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}` : label;
+    const period = sinceMs !== undefined ? `${label}, partite dal ${new Date(sinceMs).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}` : label;
     const html = fairPlayReportHtml({ player, games: shown, index, period, title });
     return URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   };
@@ -206,6 +215,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
       {player && (
         <>
           <h4 className="fair-play-heading">{nameOf(player)}: partita per partita</h4>
+          {mine.length === 0 && <p className="note note-sm">Nessuna sua partita finita nel periodo scelto.</p>}
           {verdict && (
             <p className="note note-sm">
               <strong>Indicazione: {VERDICT_TEXT[verdict.verdict].title.toLowerCase()}.</strong> {VERDICT_TEXT[verdict.verdict].advice}
@@ -278,7 +288,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
               nameOf={nameOf}
               allMine={allMine}
               periodMine={mine}
-              since={since ? Date.parse(since) : undefined}
+              since={sinceMs}
               index={index}
               player={verdict.subject}
               before={before}

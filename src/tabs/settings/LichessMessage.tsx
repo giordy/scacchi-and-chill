@@ -34,6 +34,8 @@ export function LichessMessage({
   const [withNumbers, setWithNumbers] = useState(false);
   const [note, setNote] = useState('');
   const [profile, setProfile] = useState<ProfileFacts | null>(null);
+  // The account's history comes from Lichess: until it answers the message lacks it
+  const [profileState, setProfileState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [copied, setCopied] = useState(false);
 
   // The closest games to the engine come ticked, again for each player and period
@@ -42,9 +44,14 @@ export function LichessMessage({
     if (!open) return;
     let live = true;
     setProfile(null);
+    setProfileState('loading');
     fetchUser(handle)
-      .then((user) => live && setProfile(profileFacts(user)))
-      .catch(() => live && setProfile(null));
+      .then((user) => {
+        if (!live) return;
+        setProfile(profileFacts(user));
+        setProfileState(user ? 'ready' : 'failed');
+      })
+      .catch(() => live && setProfileState('failed'));
     return () => {
       live = false;
     };
@@ -113,6 +120,8 @@ export function LichessMessage({
       <textarea id="fp-lichess-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       <label htmlFor="fp-lichess-message" className="label-sm">
         Il messaggio
+        {profileState === 'loading' && ' (sto leggendo il profilo su Lichess…)'}
+        {profileState === 'failed' && ' (profilo Lichess non letto: mancano la data dell’account e le sue partite)'}
       </label>
       <textarea id="fp-lichess-message" rows={14} readOnly value={message} />
       <div className="fair-play-report">

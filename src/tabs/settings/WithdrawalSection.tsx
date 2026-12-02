@@ -4,6 +4,10 @@ import { deleteGamesFromFirebase } from '../../firebaseService';
 import {
   addLateSubstitute,
   canAddLateSubstitute,
+  canUndoLateSubstitute,
+  isLichessHandle,
+  lateSubstituteGames,
+  lateSubstituteProblem,
   lateSubstituteMatches,
   lateSubstituteStart,
   planWithdrawal,
@@ -78,7 +82,11 @@ export function WithdrawalSection({
       const h = subHandle.trim().toLowerCase();
       const n = subName.trim();
       if (!h || !n) return flash('err', 'Inserisci nome e nickname Lichess del nuovo giocatore.');
+      if (!isLichessHandle(h)) return flash('err', `«${subHandle.trim()}» non è un nickname Lichess valido.`);
       if (config.players.some((p) => p.handle.toLowerCase() === h)) return flash('err', `${h} è già nel torneo.`);
+      // Who left this season with annulled games or forfeits: their games under that name are rewritten
+      if (withdrawals.some((x) => x.mode !== 'replaced' && x.handle.toLowerCase() === h))
+        return flash('err', `${h} si è ritirato in questa stagione: non può entrare come sostituto.`);
       substitute = { handle: h, name: n };
     }
     const what = substitute
@@ -111,6 +119,8 @@ export function WithdrawalSection({
   const undoLast = () => {
     const last = withdrawals[withdrawals.length - 1];
     if (!last?.undo) return;
+    if (!canUndoLateSubstitute(withdrawals, history))
+      return flash('err', `${last.replacedBy?.name ?? '?'} ha già partite create su Lichess: non si può più annullare il suo ingresso. Se lascia, registra il suo ritiro.`);
     const question = last.late
       ? `Annullare l'ingresso di ${last.replacedBy?.name ?? '?'} al posto di ${last.name}? Giocatori, calendario e partite a tavolino tornano com'erano.`
       : `Annullare il ritiro di ${last.name}? Giocatori e calendario tornano com'erano prima del ritiro.`;
@@ -118,6 +128,7 @@ export function WithdrawalSection({
     onUpdatePlayers(last.undo.players);
     onUpdateSchedule(last.undo.schedule);
     onUpdateTournamentMeta({ withdrawals: undoLateSubstitute(withdrawals) });
+    setLateIndex(null);
     flash('ok', last.late ? `Ingresso di ${last.replacedBy?.name ?? '?'} annullato.` : `Ritiro di ${last.name} annullato.`);
   };
 
@@ -137,8 +148,10 @@ export function WithdrawalSection({
     const h = lateHandle.trim().toLowerCase();
     const n = lateName.trim();
     if (!h || !n) return flash('err', 'Inserisci nome e nickname Lichess del sostituto.');
-    if (config.players.some((p) => p.handle.toLowerCase() === h)) return flash('err', `${h} è già nel torneo.`);
-    const games = lateMatches.filter((m) => byRound(m.round, lateRound) >= 0).length;
+    const problem = lateSubstituteProblem(withdrawals, lateIndex, config.players, h);
+    if (problem) return flash('err', problem);
+    const games = lateSubstituteGames(withdrawals, lateIndex, config.players, history, lateRound).length;
+    if (games === 0) return flash('err', `Dal Turno ${lateRound} non resta nessuna partita da giocare: scegli un turno prima, o lascia stare.`);
     const what =
       lateWithdrawal.mode === 'forfeit'
         ? `${n} prende il posto di ${lateWithdrawal.name} in classifica, con i suoi punti, e gioca dal Turno ${lateRound} (${plural(games, 'partita', 'partite')}). Le partite a tavolino dei turni prima restano agli avversari.`

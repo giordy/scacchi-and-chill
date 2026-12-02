@@ -181,8 +181,10 @@ export function playerRows(games: EngineMatchGame[], fromMove: number): PlayerRo
     .sort((a, b) => {
       const few = Number(a.summary.positions < FEW_POSITIONS) - Number(b.summary.positions < FEW_POSITIONS);
       if (few) return few;
-      const by = (r: PlayerRow) => pct(r.summary.choiceTop1, r.summary.choices);
-      return (by(b) || -1) - (by(a) || -1) || pct(b.summary.top1, b.summary.positions) - pct(a.summary.top1, a.summary.positions);
+      // No real choice at all sorts below 0%: an empty rate is not a low one
+      const by = (r: PlayerRow) => (r.summary.choices ? pct(r.summary.choiceTop1, r.summary.choices) : -1);
+      const top = (r: PlayerRow) => (r.summary.positions ? pct(r.summary.top1, r.summary.positions) : -1);
+      return by(b) - by(a) || top(b) - top(a) || a.player.localeCompare(b.player);
     });
 }
 
@@ -205,11 +207,19 @@ export function pooled(rows: PlayerRow[]): MatchSummary {
   };
 }
 
-// The result of a game for one side, in words
+// The result of a game for one side, in words: a finished game without a winner is a draw on Lichess
+// (agreed, stalemate, repetition, or out of time with no mating material)
 export function resultFor(g: EngineMatchGame, color: 'white' | 'black'): string {
   if (!g.finished) return 'in corso';
   if (g.winner) return g.winner === color ? 'vinta' : 'persa';
-  return ['draw', 'stalemate'].includes(g.status) ? 'patta' : g.status;
+  return 'patta';
+}
+
+// The start of a day picked in a date field ("2026-09-01"), in the organizer's time zone: a game
+// created at 00:30 that day counts from that day (Date.parse would read midnight UTC)
+export function dayStart(day: string): number | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : undefined;
 }
 
 // Where the organizer starts the analysis: GitHub, Actions, "Run workflow"
@@ -222,7 +232,7 @@ export function parseIndex(d: Record<string, unknown> | undefined): EngineMatchI
   const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback);
   const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   const seasons = (d.seasons as Record<string, unknown>[])
-    .filter((s) => s && typeof s.key === 'string' && typeof s.doc === 'string' && /^fairPlay-[\w-]+$/.test(s.doc as string))
+    .filter((s) => s && typeof s.key === 'string' && typeof s.doc === 'string' && /^fairPlay-[^/]+$/.test(s.doc as string))
     .map((s) => ({ key: s.key as string, label: str(s.label, s.key as string), doc: s.doc as string }));
   const names = d.names && typeof d.names === 'object' ? Object.fromEntries(Object.entries(d.names).filter(([, v]) => typeof v === 'string')) : {};
   const band = Array.isArray(d.band)

@@ -3,6 +3,11 @@ import {
   addLateSubstitute,
   applyWithdrawals,
   canAddLateSubstitute,
+  canUndoLateSubstitute,
+  isLichessHandle,
+  lateSubstituteGames,
+  lateSubstituteProblem,
+  stillPlaying,
   LATE_SUBSTITUTE_RULE,
   lateSubstituteMatches,
   lateSubstituteStart,
@@ -144,5 +149,56 @@ describe('a substitute found later', () => {
     expect(withLateSubstituteRule(old)).toBe(DEFAULT_TOURNAMENT.withdrawalText);
     expect(withLateSubstituteRule(DEFAULT_TOURNAMENT.withdrawalText!)).toBe(DEFAULT_TOURNAMENT.withdrawalText);
     expect(withLateSubstituteRule('')).toBe('');
+  });
+});
+
+describe('a substitute found later: special cases', () => {
+  const zeno = { handle: 'zeno', name: 'ZENO' };
+  // Bruno: 2 played of 4 (an extra round 4 with Dario), forfeits for rounds 3 and 4
+  const longer = [...schedule, { round: '4', white: 'dario', black: 'bruno' }];
+  const out = withdrawPlayer(players[1], planWithdrawal('bruno', history, longer, states), players, longer);
+
+  it('refuses a name that is not a Lichess one, who left, or who is already in', () => {
+    const w = [out.withdrawal];
+    expect(lateSubstituteProblem(w, 0, out.players, 'z')).toMatch(/non è un nickname Lichess valido/);
+    expect(lateSubstituteProblem(w, 0, out.players, 'ze no')).toMatch(/non è un nickname Lichess valido/);
+    expect(lateSubstituteProblem(w, 0, out.players, 'Bruno')).toMatch(/è chi si è ritirato/);
+    expect(lateSubstituteProblem(w, 0, out.players, 'carla')).toBe('carla è già nel torneo.');
+    // Anna left too, with her games annulled: her new games would be annulled as well
+    const anna = withdrawPlayer(players[0], planWithdrawal('anna', history, schedule, states), players, schedule);
+    const withoutAnna = out.players.filter((p) => p.handle !== 'anna');
+    expect(lateSubstituteProblem([anna.withdrawal, out.withdrawal], 1, withoutAnna, 'anna')).toMatch(/si è ritirato in questa stagione/);
+    expect(lateSubstituteProblem(w, 0, out.players, ' Zeno ')).toBeUndefined();
+    expect(lateSubstituteProblem(w, 5, out.players, 'zeno')).toBe('Ritiro non trovato.');
+    expect(isLichessHandle('zeno_93-x')).toBe(true);
+    expect(isLichessHandle('-zeno')).toBe(false);
+  });
+
+  it('does not schedule a game against someone who left since: that forfeit stays', () => {
+    // Later Dario left too, with forfeits: Bruno's forfeit of round 4 against him stays
+    const dario = { handle: 'dario', name: 'DARIO', at: '2026-11-10', played: 2, total: 3, mode: 'forfeit' as const, forfeits: [] };
+    const withdrawals = [out.withdrawal, dario];
+    expect(stillPlaying(out.players, withdrawals)).toEqual(new Set(['anna', 'carla']));
+    expect(lateSubstituteGames(withdrawals, 0, out.players, history, '3')).toEqual([]);
+    const ch = addLateSubstitute(withdrawals, 0, out.players, out.schedule, history, zeno, '3');
+    expect(ch.withdrawals[0].forfeits).toEqual(out.withdrawal.forfeits);
+    expect(ch.schedule.some((m) => m.white === 'zeno' || m.black === 'zeno')).toBe(false);
+  });
+
+  it('cannot be undone once a game of the substitute was created', () => {
+    const ch = addLateSubstitute([out.withdrawal], 0, out.players, out.schedule, history, zeno, '4');
+    expect(canUndoLateSubstitute(ch.withdrawals, history)).toBe(true);
+    const created = [...history, { round: '4', white: 'dario', black: 'zeno', url: url('zzzzzzzz') }];
+    expect(canUndoLateSubstitute(ch.withdrawals, created)).toBe(false);
+    // Any other last entry can be undone as before
+    expect(canUndoLateSubstitute([out.withdrawal], created)).toBe(true);
+  });
+
+  it('takes the place for a later withdrawal of the substitute too (half rule on the place)', () => {
+    const ch = addLateSubstitute([out.withdrawal], 0, out.players, out.schedule, history, zeno, '4');
+    // Zeno holds Bruno's 2 played games and the forfeit of round 3: 3 of 4 played, from half on
+    const plan = planWithdrawal('zeno', history, ch.schedule, states, ch.withdrawals);
+    expect(plan).toMatchObject({ played: 3, total: 4, mode: 'forfeit' });
+    expect(plan.open).toEqual([{ round: '4', white: 'dario', black: 'zeno' }]);
   });
 });

@@ -10,7 +10,9 @@ export const departuresOf = (withdrawals: Withdrawal[] | undefined): SeasonDepar
     name: w.name,
     mode: w.mode,
     ...(w.mode === 'replaced' && w.replacedBy ? { replacedBy: { handle: w.replacedBy.handle, name: w.replacedBy.name } } : {}),
-    ...(w.late ? { late: true as const } : {}),
+    // A late substitute's first round is known from the start: kept, so the games before it go back to
+    // who left even if the season closes before the substitute played (lib/seasons.ts seasonDepartures)
+    ...(w.late ? { late: true as const, ...(w.fromRound ? { fromRound: w.fromRound } : {}) } : {}),
   }));
 
 // The note under a past season's table

@@ -182,6 +182,48 @@ export interface LateSubstitution {
   schedule: ScheduledMatch[];
 }
 
+// A Lichess username: 2 to 30 letters, digits, "_" or "-", starting with a letter or a digit
+export const isLichessHandle = (h: string) => /^[a-z0-9][a-z0-9_-]{1,29}$/i.test(h);
+
+// Who still plays: in the list, and not gone with forfeits (unless someone took the place since)
+export function stillPlaying(players: Player[], withdrawals: Withdrawal[]): Set<string> {
+  const gone = new Set<string>();
+  withdrawals.forEach((w) => {
+    if (w.mode === 'forfeit') gone.add(w.handle);
+    else if (w.mode === 'replaced') gone.delete(w.handle);
+  });
+  return new Set(players.map((p) => p.handle).filter((h) => !gone.has(h)));
+}
+
+// Why a late substitute cannot be registered, in words for the organizer; undefined when it can
+export function lateSubstituteProblem(withdrawals: Withdrawal[], index: number, players: Player[], handle: string): string | undefined {
+  const h = handle.trim().toLowerCase();
+  const w = withdrawals[index];
+  if (!w) return 'Ritiro non trovato.';
+  if (!isLichessHandle(h)) return `«${handle.trim()}» non è un nickname Lichess valido.`;
+  if (h === w.handle.toLowerCase()) return `${w.name} è chi si è ritirato: per farlo rientrare usa «Annulla» sul suo ritiro.`;
+  if (players.some((p) => p.handle.toLowerCase() === h)) return `${h} è già nel torneo.`;
+  // Who left this season with annulled games or forfeits: their games under that name are rewritten
+  if (withdrawals.some((x) => x.mode !== 'replaced' && x.handle.toLowerCase() === h)) return `${h} si è ritirato in questa stagione: non può entrare come sostituto.`;
+  return undefined;
+}
+
+// The games the substitute will play: from the round chosen, against someone who still plays. An
+// opponent who left since keeps things as they are (a forfeit stays a forfeit): nobody is scheduled
+// against them
+export function lateSubstituteGames(
+  withdrawals: Withdrawal[],
+  index: number,
+  players: Player[],
+  history: HistoryGame[],
+  fromRound: string
+): ScheduledMatch[] {
+  const w = withdrawals[index];
+  const playing = stillPlaying(players, withdrawals);
+  const opponent = (m: ScheduledMatch) => (m.white === w.handle ? m.black : m.white);
+  return lateSubstituteMatches(w, history).filter((m) => byRound(m.round, fromRound) >= 0 && playing.has(opponent(m)));
+}
+
 // The data changes of a late substitute, as one pure step: the caller saves them
 export function addLateSubstitute(
   withdrawals: Withdrawal[],
@@ -194,11 +236,9 @@ export function addLateSubstitute(
   now: Date = new Date()
 ): LateSubstitution {
   const w = withdrawals[index];
-  const from = (m: ScheduledMatch) => byRound(m.round, fromRound) >= 0;
-  const taken = lateSubstituteMatches(w, history)
-    .filter(from)
-    .map((m) => rename(m, w.handle, substitute.handle));
-  const updated: Withdrawal = w.mode === 'forfeit' ? { ...w, forfeits: (w.forfeits ?? []).filter((m) => !from(m)) } : w;
+  const kept = lateSubstituteGames(withdrawals, index, players, history, fromRound);
+  const taken = kept.map((m) => rename(m, w.handle, substitute.handle));
+  const updated: Withdrawal = w.mode === 'forfeit' ? { ...w, forfeits: (w.forfeits ?? []).filter((m) => !kept.some((k) => same(k, m))) } : w;
   // From half on who left is still in the list: the substitute takes that place. Under half they
   // were taken out: the substitute comes in where they stood
   let nextPlayers: Player[];
@@ -225,6 +265,15 @@ export function addLateSubstitute(
     players: nextPlayers,
     schedule: [...schedule.filter((m) => !taken.some((t) => same(t, m))), ...taken],
   };
+}
+
+// Whether the last entry, a late substitute, can be undone: not once a game of the substitute was
+// created on Lichess (those games would stay in the season with nobody to hold them)
+export function canUndoLateSubstitute(withdrawals: Withdrawal[], history: HistoryGame[]): boolean {
+  const last = withdrawals[withdrawals.length - 1];
+  if (!last?.late || !last.replacedBy) return true;
+  const sub = last.replacedBy.handle;
+  return !history.some((g) => g.url && involves(g, sub));
 }
 
 // Undoing the last entry when it is a late substitute: players and calendar as they were, and the
