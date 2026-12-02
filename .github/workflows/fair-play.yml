@@ -1,0 +1,77 @@
+name: Controllo fair play
+
+# The fair-play check, started by hand when the organizer wants it (Actions -> Controllo fair play ->
+# Run workflow): every game of every season searched by Stockfish, and how often each player chose
+# its move, saved in private documents that only the organizer area reads
+# (scripts/fair-play.mjs, src/lib/engineMatch.ts). Nothing runs on a schedule: nobody is watched by
+# default.
+# The repository is public and so are these logs: the script prints counts only, and the workflow
+# takes no input (a player's name typed here would be public).
+# Needs the secret FIREBASE_SERVICE_ACCOUNT (see the README); without it the run does nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "fair-play"
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # The same engine as the key moments (sync-results.yml): Stockfish 19, the official build,
+      # checked against the release's sha256; if it cannot be had, Ubuntu's Stockfish. The searches
+      # are kept per engine, so a different one does them all again.
+      - name: Install Stockfish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SF_TAG: sf_19
+          SF_FILE: stockfish-linux-x86-64-universal.tar.gz
+          SF_SHA256: 9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
+        run: |
+          dir="$RUNNER_TEMP/stockfish"
+          mkdir -p "$dir"
+          bin=""
+          if gh release download "$SF_TAG" --repo official-stockfish/Stockfish --pattern "$SF_FILE" --dir "$dir" \
+            && echo "$SF_SHA256  $dir/$SF_FILE" | sha256sum -c - \
+            && tar -xzf "$dir/$SF_FILE" -C "$dir"; then
+            bin=$(find "$dir" -type f -name 'stockfish*universal*' ! -name "$SF_FILE" | head -n 1)
+            [ -n "$bin" ] || bin=$(find "$dir" -type f -name 'stockfish*' ! -name "$SF_FILE" -size +5M | head -n 1)
+          fi
+          if [ -n "$bin" ] && chmod +x "$bin" && printf 'uci\nquit\n' | "$bin" | grep -q '^id name Stockfish'; then
+            echo "STOCKFISH=$bin" >> "$GITHUB_ENV"
+            printf 'uci\nquit\n' | "$bin" | grep '^id name'
+          else
+            echo "::warning::Stockfish $SF_TAG non disponibile: uso quello di Ubuntu"
+            sudo apt-get update -qq && sudo apt-get install -y -qq stockfish
+          fi
+
+      # The searches of the earlier runs: a new run searches only the new games and moves. They hold
+      # only the engine's lines of public games
+      - name: Restore the searches
+        uses: actions/cache@v6
+        with:
+          path: fair-play/cache
+          key: fair-play-${{ github.run_id }}
+          restore-keys: fair-play-
+
+      - name: Analyse and save
+        run: node scripts/fair-play.mjs --save
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

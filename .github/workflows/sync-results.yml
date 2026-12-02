@@ -1,0 +1,99 @@
+name: Sincronizza risultati
+
+# The results of the games still open are read from Lichess and saved on Firestore, as the organizer
+# area does when it opens: the saved results no longer wait for the organizer. Then the push
+# notifications of the moves go out (scripts/push.mjs). A game just finished is analysed by Stockfish
+# in a second job, run only when a game waits for it (scripts/analyse-games.mjs).
+# Needs the secret FIREBASE_SERVICE_ACCOUNT (see the README); without it the run does nothing. The
+# notifications need the secret VAPID_PRIVATE_KEY too.
+# GitHub runs the schedule below when it has room, in practice every few hours: an outside cron
+# (cron-job.org, see the README) starts the workflow every 10 minutes through workflow_dispatch,
+# which GitHub runs at once. The schedule stays as a fallback.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    # One sync at a time; an analysis still running does not hold up the next one
+    concurrency:
+      group: "sync-results"
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    outputs:
+      analyse: ${{ steps.sync.outputs.analyse }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Lichess -> Firestore
+        id: sync
+        run: node scripts/sync-results.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+
+  # The key moments of the finished games, for the replay on the site: Stockfish, chess.js (a dev
+  # dependency) for the moves. At most a few games a run, the others at the next one.
+  analyse:
+    needs: sync
+    if: needs.sync.outputs.analyse == 'true'
+    concurrency:
+      group: "analyse-games"
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # Stockfish 19, the official build for Linux (one "universal" binary that picks the best code for
+      # the CPU), checked against the release's sha256; if it cannot be had, Ubuntu's Stockfish, so the
+      # analysis does not stop. The engine's name is saved with each analysis. A newer release: change
+      # the tag, the file name and the sha256 (all on the release page).
+      - name: Install Stockfish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SF_TAG: sf_19
+          SF_FILE: stockfish-linux-x86-64-universal.tar.gz
+          SF_SHA256: 9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f
+        run: |
+          dir="$RUNNER_TEMP/stockfish"
+          mkdir -p "$dir"
+          bin=""
+          if gh release download "$SF_TAG" --repo official-stockfish/Stockfish --pattern "$SF_FILE" --dir "$dir" \
+            && echo "$SF_SHA256  $dir/$SF_FILE" | sha256sum -c - \
+            && tar -xzf "$dir/$SF_FILE" -C "$dir"; then
+            bin=$(find "$dir" -type f -name 'stockfish*universal*' ! -name "$SF_FILE" | head -n 1)
+            [ -n "$bin" ] || bin=$(find "$dir" -type f -name 'stockfish*' ! -name "$SF_FILE" -size +5M | head -n 1)
+          fi
+          if [ -n "$bin" ] && chmod +x "$bin" && printf 'uci\nquit\n' | "$bin" | grep -q '^id name Stockfish'; then
+            echo "STOCKFISH=$bin" >> "$GITHUB_ENV"
+            printf 'uci\nquit\n' | "$bin" | grep '^id name'
+          else
+            echo "::warning::Stockfish $SF_TAG non disponibile: uso quello di Ubuntu"
+            sudo apt-get update -qq && sudo apt-get install -y -qq stockfish
+          fi
+
+      - name: Analyse the finished games
+        run: node scripts/analyse-games.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
