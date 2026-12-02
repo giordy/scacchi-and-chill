@@ -4577,3 +4577,5 @@ button.btn-mini.btn-go {
 .fair-play-moves tr.is-match td:nth-child(2) { font-weight: 700; }
 .fair-play-heading { margin: 16px 0 6px; font-size: 15px; }
 .fair-play-report { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }
+.fair-play-lichess { display: grid; gap: 6px; margin-top: 12px; }
+.fair-play-lichess textarea { width: 100%; font: inherit; font-size: 13px; }

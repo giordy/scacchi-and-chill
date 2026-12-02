@@ -130,6 +130,15 @@ export async function fetchUsers(handles: string[]): Promise<unknown[]> {
   return out;
 }
 
+// One player's public profile: unlike the bulk call above, it says how many games the account played
+// (count.all). null for an account Lichess does not know
+export async function fetchUser(handle: string): Promise<unknown | null> {
+  const res = await fetch(`https://lichess.org/api/user/${encodeURIComponent(handle)}`, { headers: { Accept: "application/json" } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Lichess ha risposto ${res.status}`);
+  return res.json();
+}
+
 // A player's Lichess rating history, every kind (see lib/seeds.ts). An empty list is a history: an
 // account without rated games has one (a regular of ours, at least). Any other answer that is not a
 // list is an error that says what came back (status, the start of the body).

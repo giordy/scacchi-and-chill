@@ -13,9 +13,11 @@ import {
   playerRows,
   pooled,
   resultFor,
+  summarize,
   wilson,
 } from '../../lib/engineMatch';
 import { assess, fairPlayReportHtml, VERDICT_TEXT } from '../../lib/fairPlayReport';
+import { LichessMessage } from './LichessMessage';
 
 // The fair-play check: how often each player chose Stockfish's move (lib/engineMatch.ts), from the
 // analysis the GitHub Action "Controllo fair play" leaves in a private document. Read only when the
@@ -84,6 +86,13 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
   const mine = useMemo(() => (player ? gamesOf(player, shown, fromMove) : []), [player, shown, fromMove]);
   const open = mine.find((g) => g.game.id === gameId);
   const verdict = useMemo(() => (player ? assess(player, shown, index) : null), [player, shown, index]);
+  // For the Lichess message: every finished game of the player, and the same seasons before the period
+  const allMine = useMemo(() => (player ? gamesOf(player, filterGames(games, {}), fromMove) : []), [player, games, fromMove]);
+  const before = useMemo(() => {
+    if (!player || !since) return undefined;
+    const earlier = filterGames(games, { season: season || undefined }).filter((g) => g.at < Date.parse(since));
+    return summarize(gamesOf(player, earlier, fromMove).flatMap((g) => g.moves), fromMove);
+  }, [player, games, season, since, fromMove]);
 
   // The report of the player for the period shown: a standalone page, opened or downloaded
   const report = () => {
@@ -262,6 +271,23 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
             qui sopra; si stampa o si salva in PDF. Pensata per parlarne con il giocatore o per Lichess: il regolamento chiede di non fare accuse nel
             gruppo.
           </p>
+          {verdict && (verdict.verdict === 'engine' || verdict.verdict === 'above') ? (
+            <LichessMessage
+              key={player}
+              handle={player}
+              nameOf={nameOf}
+              allMine={allMine}
+              periodMine={mine}
+              since={since ? Date.parse(since) : undefined}
+              index={index}
+              player={verdict.subject}
+              before={before}
+              others={verdict.others}
+              strength={verdict.verdict}
+            />
+          ) : (
+            verdict && <p className="note note-sm">Per il periodo scelto i numeri non mostrano niente di insolito: nessun messaggio per Lichess.</p>
+          )}
         </>
       )}
 
