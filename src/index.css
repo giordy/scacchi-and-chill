@@ -4576,3 +4576,4 @@ button.btn-mini.btn-go {
 .fair-play-table tr.is-reference td { font-style: italic; border-top: 1px solid var(--line); }
 .fair-play-moves tr.is-match td:nth-child(2) { font-weight: 700; }
 .fair-play-heading { margin: 16px 0 6px; font-size: 15px; }
+.fair-play-report { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }

@@ -15,11 +15,12 @@ import {
   resultFor,
   wilson,
 } from '../../lib/engineMatch';
+import { assess, fairPlayReportHtml, VERDICT_TEXT } from '../../lib/fairPlayReport';
 
 // The fair-play check: how often each player chose Stockfish's move (lib/engineMatch.ts), from the
 // analysis the GitHub Action "Controllo fair play" leaves in a private document. Read only when the
 // organizer asks: nobody is watched by default, and nothing of it reaches the public site.
-export function FairPlaySection() {
+export function FairPlaySection({ title }: { title: string }) {
   const [state, setState] = useState<'idle' | 'loading' | 'empty' | 'error' | 'ready'>('idle');
   const [data, setData] = useState<{ index: EngineMatchIndex; games: EngineMatchGame[] } | null>(null);
 
@@ -56,7 +57,7 @@ export function FairPlaySection() {
       )}
       {state === 'empty' && <p className="note note-top-xs">Nessuna analisi salvata: falla partire da GitHub.</p>}
       {state === 'error' && <p className="note note-top-xs">Lettura non riuscita: riprova tra poco.</p>}
-      {state === 'ready' && data && <FairPlayAnalysis index={data.index} games={data.games} />}
+      {state === 'ready' && data && <FairPlayAnalysis index={data.index} games={data.games} title={title} />}
     </div>
   );
 }
@@ -66,7 +67,7 @@ const percent = (k: number, n: number) => (n ? `${f0(pct(k, n))}%` : '–');
 const dateOf = (ms: number) => new Date(ms).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
 const range = (xs: number[]) => (xs.length ? (Math.min(...xs) === Math.max(...xs) ? `${xs[0]}%` : `${Math.min(...xs)}–${Math.max(...xs)}%`) : '–');
 
-export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; games: EngineMatchGame[] }) {
+export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIndex; games: EngineMatchGame[]; title: string }) {
   const [season, setSeason] = useState('');
   const [since, setSince] = useState('');
   const [player, setPlayer] = useState('');
@@ -82,6 +83,28 @@ export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; ga
   const all = useMemo(() => pooled(rows), [rows]);
   const mine = useMemo(() => (player ? gamesOf(player, shown, fromMove) : []), [player, shown, fromMove]);
   const open = mine.find((g) => g.game.id === gameId);
+  const verdict = useMemo(() => (player ? assess(player, shown, index) : null), [player, shown, index]);
+
+  // The report of the player for the period shown: a standalone page, opened or downloaded
+  const report = () => {
+    const label = season || 'tutte le stagioni';
+    const period = since ? `${label}, partite dal ${new Date(since).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}` : label;
+    const html = fairPlayReportHtml({ player, games: shown, index, period, title });
+    return URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  };
+  const openReport = () => {
+    const url = report();
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  const downloadReport = () => {
+    const url = report();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `analisi-${nameOf(player).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
 
   return (
     <>
@@ -171,12 +194,18 @@ export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; ga
       {player && (
         <>
           <h4 className="fair-play-heading">{nameOf(player)}: partita per partita</h4>
+          {verdict && (
+            <p className="note note-sm">
+              <strong>Indicazione: {VERDICT_TEXT[verdict.verdict].title.toLowerCase()}.</strong> {VERDICT_TEXT[verdict.verdict].advice}
+            </p>
+          )}
           <div className="table-responsive">
             <table className="standings-table fair-play-table">
               <thead>
                 <tr>
                   <th>Data</th>
                   <th>Avversario</th>
+                  <th>Colore</th>
                   <th className="col-center">Esito</th>
                   <th className="col-center">Posizioni</th>
                   <th className="col-center">Come il motore</th>
@@ -195,9 +224,8 @@ export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; ga
                         {dateOf(g.game.at)}
                       </button>
                     </td>
-                    <td>
-                      {nameOf(g.opponent)} <span className="muted-sm">{g.color === 'white' ? '(col bianco)' : '(col nero)'}</span>
-                    </td>
+                    <td>{nameOf(g.opponent)}</td>
+                    <td>{g.color === 'white' ? 'bianco' : 'nero'}</td>
                     <td className="col-center">{resultFor(g.game, g.color)}</td>
                     <td className="col-center">{g.summary.positions}</td>
                     <td className="col-center">{percent(g.summary.top1, g.summary.positions)}</td>
@@ -216,6 +244,19 @@ export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; ga
             </table>
           </div>
           <p className="note note-sm">Tocca la data per vedere le sue mosse.</p>
+          <div className="fair-play-report">
+            <button type="button" onClick={openReport}>
+              Report da condividere
+            </button>
+            <button type="button" className="secondary" onClick={downloadReport}>
+              Scarica
+            </button>
+          </div>
+          <p className="note note-sm">
+            Una pagina con i suoi numeri, gli altri giocatori solo insieme e senza nomi, i limiti e come chiarire, per il periodo scelto
+            qui sopra; si stampa o si salva in PDF. Pensata per parlarne con il giocatore o per Lichess: il regolamento chiede di non fare accuse nel
+            gruppo.
+          </p>
         </>
       )}
 

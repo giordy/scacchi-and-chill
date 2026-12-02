@@ -59,7 +59,7 @@ export function PlayersTab({
       </CollapsibleSection>
 
       <CollapsibleSection title="Controllo fair play" id="fair-play">
-        <FairPlaySection />
+        <FairPlaySection title={config.tournament?.title || 'Scacchi & Chill'} />
       </CollapsibleSection>
     </div>
   );
