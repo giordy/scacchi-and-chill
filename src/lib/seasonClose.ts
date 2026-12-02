@@ -1,6 +1,7 @@
 import { GameAnalysis, HistoryGame, LichessExportGame, Player, ScheduledMatch, SeasonArchive, TournamentMeta } from '../types';
 import { archivedAnalyses, buildSeasonArchive, withChampion } from './seasons';
 import { withAwardsBanRule, withEngineCheckRule } from './fairPlay';
+import { withLateSubstituteRule } from './withdrawals';
 
 // What closing a season writes, passed in so the order of the steps can be tested without Firestore
 export interface SeasonCloseIO {
@@ -57,6 +58,9 @@ export async function closeSeason(input: SeasonCloseInput, io: SeasonCloseIO): P
     // rules also say, from then on, that a doubt can bring the private fair-play check
     fairPlayAwardsBan: true,
     ...(meta.fairPlayText !== undefined ? { fairPlayText: withEngineCheckRule(withAwardsBanRule(meta.fairPlayText)) } : {}),
+    // A substitute found after a withdrawal (lib/withdrawals.ts addLateSubstitute): decided during
+    // Stagione 2, in the rules from the next season
+    ...(meta.withdrawalText !== undefined ? { withdrawalText: withLateSubstituteRule(meta.withdrawalText) } : {}),
   });
   if (input.clearSchedule) io.onUpdateSchedule([]);
   return snapshot;

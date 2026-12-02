@@ -30,6 +30,8 @@ describe('departures', () => {
     expect(departureText(r)).toBe('Greta ha lasciato il torneo; al suo posto ha giocato Paco.');
     expect(departureText(a)).toBe('Luca ha lasciato il torneo: le sue partite sono state annullate.');
     expect(departureText({ handle: 'x', name: 'X', mode: 'forfeit' })).toBe('X ha lasciato il torneo: le partite rimaste sono andate agli avversari.');
+    // A substitute found later: the withdrawal has its own note just before
+    expect(departureText({ handle: 'x', name: 'X', mode: 'replaced', replacedBy: { handle: 'z', name: 'Zeno' }, late: true })).toBe('Più avanti, al posto di X è entrato Zeno.');
     // With the register's names: renamed players show the new name
     const names = (h: string, f?: string) => ({ gredip: 'Greta D.', matepaco: 'Francesco S.' } as Record<string, string>)[h] ?? f ?? h;
     expect(departureText(r, names)).toBe('Greta D. ha lasciato il torneo; al suo posto ha giocato Francesco S.');

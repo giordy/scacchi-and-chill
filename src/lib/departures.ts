@@ -10,12 +10,15 @@ export const departuresOf = (withdrawals: Withdrawal[] | undefined): SeasonDepar
     name: w.name,
     mode: w.mode,
     ...(w.mode === 'replaced' && w.replacedBy ? { replacedBy: { handle: w.replacedBy.handle, name: w.replacedBy.name } } : {}),
+    ...(w.late ? { late: true as const } : {}),
   }));
 
 // The note under a past season's table
 export function departureText(d: SeasonDeparture, nameOf: NameOf = (_h, f) => f ?? _h): string {
   const name = nameOf(d.handle, d.name);
   // A name may end with an initial ("Francesco S."): no second full stop
+  // A late substitute: the withdrawal has its own note just before
+  if (d.mode === 'replaced' && d.replacedBy && d.late) return `Più avanti, al posto di ${name} è entrato ${nameOf(d.replacedBy.handle, d.replacedBy.name)}.`.replace(/\.\.$/, '.');
   if (d.mode === 'replaced' && d.replacedBy) return `${name} ha lasciato il torneo; al suo posto ha giocato ${nameOf(d.replacedBy.handle, d.replacedBy.name)}.`.replace(/\.\.$/, '.');
   if (d.mode === 'forfeit') return `${name} ha lasciato il torneo: le partite rimaste sono andate agli avversari.`;
   return `${name} ha lasciato il torneo: le sue partite sono state annullate.`;

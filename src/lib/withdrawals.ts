@@ -1,7 +1,7 @@
 import { applyDecisions } from './decisions';
 import { HistoryGame, LichessExportGame, Player, ScheduledMatch, Withdrawal } from '../types';
 import { gameProgress } from './progress';
-import { isVoid, stateOf } from './games';
+import { byRound, isVoid, stateOf } from './games';
 
 const same = (a: ScheduledMatch, b: ScheduledMatch) => a.round === b.round && a.white === b.white && a.black === b.black;
 const involves = (g: { white: string; black: string }, handle: string) => g.white === handle || g.black === handle;
@@ -137,4 +137,112 @@ export function withdrawPlayer(
     schedule: leftSchedule,
     deleteGames: [],
   };
+}
+
+// ---------- A substitute found later ----------
+// A player withdrew, and only later, maybe rounds later, someone takes the place. The half rule of the
+// withdrawal stands: under half (annulled) the substitute starts from 0 points; from half on
+// (forfeit) the substitute takes the place in the standings, points included. Either way the
+// substitute plays only from a round on (the first not created yet, unless the organizer picks an
+// earlier one): the rounds before stay as they are, forfeits included, so nobody plays a backlog.
+// Kept as a replacement listed after the withdrawal (late), so the standings, the archive and the Elo
+// del torneo read it as any replacement: renaming the place's games gives the substitute what the
+// place kept (nothing after an annulment).
+
+// The games of the place the substitute could play, in calendar order: under half, the calendar
+// games of who left with no game on Lichess; from half on, the games given by forfeit
+export function lateSubstituteMatches(w: Withdrawal, history: HistoryGame[]): ScheduledMatch[] {
+  const list =
+    w.mode === 'forfeit'
+      ? w.forfeits ?? []
+      : w.mode === 'annulled'
+        ? (w.undo?.schedule ?? []).filter((m) => involves(m, w.handle) && !history.some((g) => same(g, m)))
+        : [];
+  return [...list].sort((a, b) => byRound(a.round, b.round));
+}
+
+// Whether a withdrawal can still get a substitute: not a replacement, and none came for it yet
+export function canAddLateSubstitute(withdrawals: Withdrawal[], index: number, history: HistoryGame[]): boolean {
+  const w = withdrawals[index];
+  if (!w || w.mode === 'replaced') return false;
+  if (withdrawals.slice(index + 1).some((x) => x.mode === 'replaced' && x.handle === w.handle)) return false;
+  return lateSubstituteMatches(w, history).length > 0;
+}
+
+// The round the substitute starts from unless the organizer says otherwise: the first of the place's
+// games whose round has nothing created on Lichess yet (else the first one)
+export function lateSubstituteStart(matches: ScheduledMatch[], history: HistoryGame[]): string | undefined {
+  const rounds = [...new Set(matches.map((m) => m.round))].sort(byRound);
+  return rounds.find((r) => !history.some((g) => g.round === r)) ?? rounds[0];
+}
+
+export interface LateSubstitution {
+  withdrawals: Withdrawal[];
+  players: Player[];
+  schedule: ScheduledMatch[];
+}
+
+// The data changes of a late substitute, as one pure step: the caller saves them
+export function addLateSubstitute(
+  withdrawals: Withdrawal[],
+  index: number,
+  players: Player[],
+  schedule: ScheduledMatch[],
+  history: HistoryGame[],
+  substitute: Player,
+  fromRound: string,
+  now: Date = new Date()
+): LateSubstitution {
+  const w = withdrawals[index];
+  const from = (m: ScheduledMatch) => byRound(m.round, fromRound) >= 0;
+  const taken = lateSubstituteMatches(w, history)
+    .filter(from)
+    .map((m) => rename(m, w.handle, substitute.handle));
+  const updated: Withdrawal = w.mode === 'forfeit' ? { ...w, forfeits: (w.forfeits ?? []).filter((m) => !from(m)) } : w;
+  // From half on who left is still in the list: the substitute takes that place. Under half they
+  // were taken out: the substitute comes in where they stood
+  let nextPlayers: Player[];
+  if (players.some((p) => p.handle === w.handle)) nextPlayers = players.map((p) => (p.handle === w.handle ? substitute : p));
+  else {
+    const at = (w.undo?.players ?? []).findIndex((p) => p.handle === w.handle);
+    nextPlayers = [...players];
+    nextPlayers.splice(at < 0 ? players.length : Math.min(at, players.length), 0, substitute);
+  }
+  const late: Withdrawal = {
+    handle: w.handle,
+    name: w.name,
+    at: now.toISOString(),
+    played: w.played,
+    total: w.total,
+    mode: 'replaced',
+    replacedBy: substitute,
+    late: true,
+    fromRound,
+    undo: { players, schedule, ...(w.mode === 'forfeit' ? { forfeits: w.forfeits ?? [] } : {}) },
+  };
+  return {
+    withdrawals: [...withdrawals.slice(0, index), updated, ...withdrawals.slice(index + 1), late],
+    players: nextPlayers,
+    schedule: [...schedule.filter((m) => !taken.some((t) => same(t, m))), ...taken],
+  };
+}
+
+// Undoing the last entry when it is a late substitute: players and calendar as they were, and the
+// withdrawal it followed gets its forfeits back
+export function undoLateSubstitute(withdrawals: Withdrawal[]): Withdrawal[] {
+  const last = withdrawals[withdrawals.length - 1];
+  const rest = withdrawals.slice(0, -1);
+  if (!last?.late) return rest;
+  const i = rest.map((w) => w.handle === last.handle && w.mode !== 'replaced').lastIndexOf(true);
+  if (i < 0 || last.undo?.forfeits === undefined) return rest;
+  return rest.map((w, j) => (j === i ? { ...w, forfeits: last.undo!.forfeits } : w));
+}
+
+// The rules say it from the season after the one it was decided in (lib/seasonClose.ts)
+export const LATE_SUBSTITUTE_RULE =
+  "Se per chi si ritira si trova un sostituto a stagione in corso, il sostituto gioca dal turno successivo: se chi si è ritirato aveva giocato meno di metà delle partite parte da 0 punti, altrimenti prende il suo posto in classifica con i suoi punti. I turni già passati restano come sono, e il sostituto non concorre al Trofeo Pillsbury.";
+
+export function withLateSubstituteRule(text: string): string {
+  if (text.includes(LATE_SUBSTITUTE_RULE)) return text;
+  return text.trim() ? `${text.trimEnd()}\n• ${LATE_SUBSTITUTE_RULE}` : text;
 }

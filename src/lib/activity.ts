@@ -342,7 +342,12 @@ export function currentSeasonActivity(input: CurrentSeasonInput): ActivityEvent[
   withdrawals.forEach((w, i) => {
     const at = Date.parse(w.at);
     if (!Number.isFinite(at)) return;
-    (w.forfeits ?? []).forEach((f) => forfeitAt.set(`${f.round}|${lower(f.white)}|${lower(f.black)}`, at));
+    // A late substitute takes the place's games, the forfeits before it too: those are found under its name
+    const sub = withdrawals.slice(i + 1).find((x) => x.late && x.handle === w.handle)?.replacedBy?.handle;
+    (w.forfeits ?? []).forEach((f) => {
+      forfeitAt.set(`${f.round}|${lower(f.white)}|${lower(f.black)}`, at);
+      if (sub) forfeitAt.set(`${f.round}|${lower(f.white === w.handle ? sub : f.white)}|${lower(f.black === w.handle ? sub : f.black)}`, at);
+    });
     const parts: ActivityPart[] =
       w.mode === 'replaced' && w.replacedBy
         ? [{ handle: w.replacedBy.handle }, ' prende il posto di ', { handle: w.handle }]
@@ -352,6 +357,8 @@ export function currentSeasonActivity(input: CurrentSeasonInput): ActivityEvent[
         ? 'Le sue partite sono annullate'
         : w.mode === 'forfeit'
         ? 'Le partite che restavano vanno agli avversari'
+        : w.late && w.fromRound
+        ? `Gioca dal Turno ${w.fromRound}`
         : 'Gioca le partite che restavano';
     events.push({ key: `${CURRENT}:w:${i}`, kind: 'withdrawal', at, emoji: w.mode === 'replaced' ? '🔄' : '🚪', parts, detail });
   });

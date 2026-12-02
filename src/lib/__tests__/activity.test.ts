@@ -118,6 +118,28 @@ describe('currentSeasonActivity', () => {
     expect(sentence(sub[0])).toBe('@dario prende il posto di @bruno');
   });
 
+  it('tells a substitute who came late, and still counts the forfeits before it from the withdrawal', () => {
+    const at = new Date(T0 + 3 * DAY).toISOString();
+    const later = new Date(T0 + 10 * DAY).toISOString();
+    // Bruno left; later Dario took his place: the forfeit of round 2 now stands under Dario's name
+    const forfeit: HistoryGame = { round: '2', white: 'dario', black: 'carla', url: '', lichess: { id: '', status: 'forfeit', winner: 'black' } };
+    const out = currentSeasonActivity({
+      season: 'Stagione 2',
+      players,
+      history: [...history.slice(0, 2), forfeit],
+      gameStates: states,
+      withdrawals: [
+        { handle: 'bruno', name: 'Bruno', at, played: 1, total: 3, mode: 'forfeit', forfeits: [{ round: '2', white: 'bruno', black: 'carla' }] },
+        { handle: 'bruno', name: 'Bruno', at: later, played: 1, total: 3, mode: 'replaced', replacedBy: { handle: 'dario', name: 'Dario' }, late: true, fromRound: '3' },
+      ],
+    });
+    const late = out.filter((e) => e.kind === 'withdrawal').find((e) => sentence(e).includes('prende il posto'))!;
+    expect(sentence(late)).toBe('@dario prende il posto di @bruno');
+    expect(late.detail).toBe('Gioca dal Turno 3');
+    // The forfeit is dated the day of the withdrawal, not lost
+    expect(out.filter((e) => e.kind === 'leader').map(sentence)).toEqual(['@anna passa in testa alla classifica']);
+  });
+
   it('names who sat at the board, not the handle of the calendar', () => {
     const replaced: HistoryGame[] = [{ round: '1', white: 'dario', black: 'anna', url: 'https://lichess.org/dddddddd', createdAt: T0 }];
     const s = {

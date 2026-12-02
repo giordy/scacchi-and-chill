@@ -100,10 +100,15 @@ describe('closeSeason', () => {
 
   it('from the next season, a game closed for cheating also costs every trophy, and the rules say so', async () => {
     const { io, archives } = fakeIO();
-    await closeSeason(input({ meta: { ...input().meta, fairPlayText: '• Se Lichess chiude una partita, il colpevole perde la partita e i punti del turno.' } }), io);
+    await closeSeason(
+      input({ meta: { ...input().meta, fairPlayText: '• Se Lichess chiude una partita, il colpevole perde la partita e i punti del turno.', withdrawalText: '• Chi si ritira esce.' } }),
+      io
+    );
     const patch = io.onUpdateTournamentMeta.mock.calls[0]![0];
     expect(patch.fairPlayAwardsBan).toBe(true);
     expect(patch.fairPlayText).toMatch(/perde la partita e i punti del turno\. Per tutta la stagione non può vincere lo Scudetto, il Trofeo Pillsbury né gli altri premi/);
+    // The withdrawal rules say what a late substitute does
+    expect(patch.withdrawalText).toMatch(/^• Chi si ritira esce\.\n• Se per chi si ritira si trova un sostituto a stagione in corso/);
     // ... and that a doubt can bring the private fair-play check, at the end
     expect(patch.fairPlayText).toMatch(/\n• Se c’è un dubbio, l’organizzatore può analizzare con un motore le partite già finite.*verifica a Lichess, che decide\.$/);
     // The season being closed is archived as it was played, without the new rule

@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import { AppConfig, HistoryGame, LichessExportGame, Player, ScheduledMatch, TournamentMeta } from '../../types';
 import { deleteGamesFromFirebase } from '../../firebaseService';
-import { planWithdrawal, withdrawPlayer } from '../../lib/withdrawals';
+import {
+  addLateSubstitute,
+  canAddLateSubstitute,
+  lateSubstituteMatches,
+  lateSubstituteStart,
+  planWithdrawal,
+  undoLateSubstitute,
+  withdrawPlayer,
+} from '../../lib/withdrawals';
+
 import { errorMessage } from '../../lib/utils';
-import { plural } from '../../lib/games';
+import { byRound, plural } from '../../lib/games';
 
 type Flash = (kind: 'ok' | 'err', text: string, items?: string[]) => void;
 
@@ -41,6 +50,11 @@ export function WithdrawalSection({
   const [subName, setSubName] = useState('');
   const [subHandle, setSubHandle] = useState('');
   const [busy, setBusy] = useState(false);
+  // A substitute for a withdrawal already registered: which one, who, from which round
+  const [lateIndex, setLateIndex] = useState<number | null>(null);
+  const [lateName, setLateName] = useState('');
+  const [lateHandle, setLateHandle] = useState('');
+  const [lateRound, setLateRound] = useState('');
 
   // Players still playing: not already withdrawn with forfeits
   const active = config.players.filter((p) => !withdrawals.some((w) => w.mode === 'forfeit' && w.handle === p.handle));
@@ -97,15 +111,51 @@ export function WithdrawalSection({
   const undoLast = () => {
     const last = withdrawals[withdrawals.length - 1];
     if (!last?.undo) return;
-    if (!window.confirm(`Annullare il ritiro di ${last.name}? Giocatori e calendario tornano com'erano prima del ritiro.`)) return;
+    const question = last.late
+      ? `Annullare l'ingresso di ${last.replacedBy?.name ?? '?'} al posto di ${last.name}? Giocatori, calendario e partite a tavolino tornano com'erano.`
+      : `Annullare il ritiro di ${last.name}? Giocatori e calendario tornano com'erano prima del ritiro.`;
+    if (!window.confirm(question)) return;
     onUpdatePlayers(last.undo.players);
     onUpdateSchedule(last.undo.schedule);
-    onUpdateTournamentMeta({ withdrawals: withdrawals.slice(0, -1) });
-    flash('ok', `Ritiro di ${last.name} annullato.`);
+    onUpdateTournamentMeta({ withdrawals: undoLateSubstitute(withdrawals) });
+    flash('ok', last.late ? `Ingresso di ${last.replacedBy?.name ?? '?'} annullato.` : `Ritiro di ${last.name} annullato.`);
+  };
+
+  // The substitute who comes after the withdrawal was registered
+  const lateWithdrawal = lateIndex === null ? undefined : withdrawals[lateIndex];
+  const lateMatches = lateWithdrawal ? lateSubstituteMatches(lateWithdrawal, history) : [];
+  const lateRounds = [...new Set(lateMatches.map((m) => m.round))].sort(byRound);
+  const openLate = (i: number) => {
+    const matches = lateSubstituteMatches(withdrawals[i], history);
+    setLateIndex(i);
+    setLateName('');
+    setLateHandle('');
+    setLateRound(lateSubstituteStart(matches, history) ?? '');
+  };
+  const confirmLate = () => {
+    if (lateIndex === null || !lateWithdrawal || !lateRound) return;
+    const h = lateHandle.trim().toLowerCase();
+    const n = lateName.trim();
+    if (!h || !n) return flash('err', 'Inserisci nome e nickname Lichess del sostituto.');
+    if (config.players.some((p) => p.handle.toLowerCase() === h)) return flash('err', `${h} è già nel torneo.`);
+    const games = lateMatches.filter((m) => byRound(m.round, lateRound) >= 0).length;
+    const what =
+      lateWithdrawal.mode === 'forfeit'
+        ? `${n} prende il posto di ${lateWithdrawal.name} in classifica, con i suoi punti, e gioca dal Turno ${lateRound} (${plural(games, 'partita', 'partite')}). Le partite a tavolino dei turni prima restano agli avversari.`
+        : `${n} entra con 0 punti e gioca dal Turno ${lateRound} (${plural(games, 'partita', 'partite')}). Le partite di ${lateWithdrawal.name} restano annullate.`;
+    if (!window.confirm(`${what}\n\nNon concorre al Trofeo Pillsbury. Confermi?`)) return;
+    const changes = addLateSubstitute(withdrawals, lateIndex, config.players, schedule, history, { handle: h, name: n }, lateRound);
+    onUpdatePlayers(changes.players);
+    onUpdateSchedule(changes.schedule);
+    onUpdateTournamentMeta({ withdrawals: changes.withdrawals });
+    flash('ok', `${n} entra al posto di ${lateWithdrawal.name} dal Turno ${lateRound}: crea le sue sfide dal turno.`);
+    setLateIndex(null);
   };
 
   const describe = (w: (typeof withdrawals)[number]) =>
-    w.mode === 'replaced'
+    w.mode === 'replaced' && w.late
+      ? `poi al suo posto ${w.replacedBy?.name ?? '?'}, dal Turno ${w.fromRound ?? '?'}`
+      : w.mode === 'replaced'
       ? `sostituito da ${w.replacedBy?.name ?? '?'}`
       : w.mode === 'annulled'
       ? `partite annullate (${w.played} giocate su ${w.total})`
@@ -117,7 +167,9 @@ export function WithdrawalSection({
       <p className="note note-sm">
         Applica la regola della metà del regolamento: chi ha giocato meno di metà delle sue partite esce e tutte le sue
         partite vengono annullate; da metà in poi i risultati restano e le partite rimaste vanno a tavolino. Con un
-        sostituto, il nuovo giocatore prende il suo posto con i punti già fatti.
+        sostituto, il nuovo giocatore prende il suo posto con i punti già fatti. Un sostituto trovato dopo il ritiro («Entra un
+        sostituto») gioca solo dal turno in cui arriva: sotto metà parte da 0 punti, da metà in poi prende il posto con i punti; i
+        turni prima restano come sono, e non concorre al Trofeo Pillsbury.
       </p>
 
       {withdrawals.length > 0 && (
@@ -127,13 +179,60 @@ export function WithdrawalSection({
               <div>
                 <strong>{w.name}</strong> <span className="muted-sm">({w.handle})</span>: {describe(w)}
               </div>
-              {i === withdrawals.length - 1 && w.undo && (
-                <button type="button" className="secondary btn-mini" onClick={undoLast}>
-                  Annulla
-                </button>
-              )}
+              <div className="inline">
+                {canAddLateSubstitute(withdrawals, i, history) && (
+                  <button type="button" className="secondary btn-mini" onClick={() => openLate(i)}>
+                    Entra un sostituto
+                  </button>
+                )}
+                {i === withdrawals.length - 1 && w.undo && (
+                  <button type="button" className="secondary btn-mini" onClick={undoLast}>
+                    Annulla
+                  </button>
+                )}
+              </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {lateWithdrawal && (
+        <div className="subcard">
+          <h4 className="subcard-title">Un sostituto per {lateWithdrawal.name}</h4>
+          <p className="note note-sm">
+            {lateWithdrawal.mode === 'forfeit'
+              ? 'Aveva giocato almeno metà delle partite: il sostituto prende il suo posto in classifica, con i suoi punti.'
+              : 'Aveva giocato meno di metà delle partite: le sue restano annullate e il sostituto parte da 0 punti.'}{' '}
+            Gioca solo dal turno scelto: i turni prima restano come sono.
+          </p>
+          <div className="add-form add-form-player">
+            <div>
+              <label htmlFor="wd-late-name" className="label-sm">Nome WhatsApp</label>
+              <input id="wd-late-name" type="text" value={lateName} onChange={(e) => setLateName(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="wd-late-handle" className="label-sm">Nickname Lichess</label>
+              <input id="wd-late-handle" type="text" value={lateHandle} onChange={(e) => setLateHandle(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="wd-late-round" className="label-sm">Gioca dal</label>
+              <select id="wd-late-round" value={lateRound} onChange={(e) => setLateRound(e.target.value)}>
+                {lateRounds.map((r) => (
+                  <option key={r} value={r}>
+                    Turno {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="inline">
+            <button type="button" onClick={confirmLate}>
+              Registra il sostituto
+            </button>
+            <button type="button" className="secondary" onClick={() => setLateIndex(null)}>
+              Lascia stare
+            </button>
+          </div>
         </div>
       )}
 

@@ -67,6 +67,15 @@ describe('the race, with who left and the games won at the table', () => {
     expect(pillsburyRace(four, report, history, history, states as never).rows[0].handle).toBe('bruno');
   });
 
+  it('leaves out a substitute who came late, though the place stays in the standings', () => {
+    // Elena came in for Bruno later on: she plays from a later round, out of the race
+    const late = [...withdrawals, { handle: 'bruno', name: 'bruno', mode: 'replaced' as const, replacedBy: { handle: 'dario', name: 'dario' }, late: true as const, fromRound: '3', played: 1, total: 3, at: '2026-11-20' }];
+    const withDario = [...four.filter((p) => p.handle !== 'bruno'), players.find((p) => p.handle === 'dario')!];
+    const race = pillsburyRace(withDario, report, history, history, states as never, late as never);
+    expect([...race.rows, ...race.waiting.map((handle) => ({ handle }))].map((r) => r.handle)).not.toContain('dario');
+    expect(race.newcomers).not.toContain('dario');
+  });
+
   it('leaves out, once the rule applies, who had a game closed for cheating', () => {
     const cheat = { ...states, aaaaaaaa: { ...states.aaaaaaaa, status: 'cheat' } };
     // Bruno won his game against Anna, then Lichess closed it for cheating: Anna is at fault

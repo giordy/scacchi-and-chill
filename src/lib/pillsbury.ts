@@ -89,6 +89,8 @@ export function pillsburyRace(
   const finished = eloSeasonFromCurrent(handles, history, gameStates).games;
   const board = boardCalendar(raceCalendar(calendar, gameStates), gameStates, handles);
   const left = new Set((withdrawals ?? []).filter((w) => w.mode !== 'replaced').map((w) => w.handle.toLowerCase()));
+  // A substitute who came late has few games and an objective to match: out of the race, as the rules say
+  (withdrawals ?? []).forEach((w) => w.late && w.replacedBy && left.add(w.replacedBy.handle.toLowerCase()));
   // Out without a word, as who left: the rules ask not to point at anyone on the site
   outForFairPlay(fairPlayBan, history, gameStates).forEach((h) => left.add(h));
   const rows: PillsburyRow[] = [];

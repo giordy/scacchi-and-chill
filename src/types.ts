@@ -178,8 +178,14 @@ export interface Withdrawal {
   mode: 'annulled' | 'forfeit' | 'replaced';
   forfeits?: ScheduledMatch[];
   replacedBy?: Player;
-  // Players and calendar before the withdrawal, to undo it (not for a replacement)
-  undo?: { players: Player[]; schedule: ScheduledMatch[] };
+  // A substitute found after the withdrawal was registered (lib/withdrawals.ts addLateSubstitute): a
+  // replacement listed after it, for the same player, playing from this round on. The rounds before
+  // stay as they are; the substitute is out of the Trofeo Pillsbury
+  late?: true;
+  fromRound?: string;
+  // Players and calendar before the withdrawal, to undo it (not for a replacement made with the
+  // withdrawal); for a late substitute also the forfeits the withdrawal had before it
+  undo?: { players: Player[]; schedule: ScheduledMatch[]; forfeits?: ScheduledMatch[] };
 }
 
 export interface FamousGame {
@@ -409,6 +415,8 @@ export interface SeasonDeparture {
   // The same for seasons archived without the rounds of the games: the substitute's games that
   // ended before this day ("2026-03-10") were played by who left. Set by hand, once.
   fromDate?: string;
+  // A substitute found after the withdrawal, which is listed before it (see Withdrawal.late)
+  late?: true;
 }
 
 // A scored game of an archived season: just enough for head-to-heads and records (see lib/allTime.ts)
