@@ -72,6 +72,9 @@ export function toBackup(doc, gameDocs, seasonDocs, mediaDocs = [], analysisDocs
     .map(({ id: _id, updatedAt: _gu, syncedAt: _s, ...g }) =>
       g.lichess && ONGOING.has(g.lichess.status) ? { ...g, lichess: { id: g.lichess.id, status: g.lichess.status } } : g
     )
+    // The backup is public (the branch of a public repository): a note an older version left on a
+    // decided game is the organizer's, never copied
+    .map((g) => (g.decision && 'note' in g.decision ? { ...g, decision: { result: g.decision.result, at: g.decision.at } } : g))
     .sort(byGame);
   const seasons = [...seasonDocs].sort((a, b) => String(a.archivedAt).localeCompare(String(b.archivedAt)));
   const media = Object.fromEntries(mediaDocs.filter((m) => typeof m.dataUrl === 'string').map((m) => [m.id, m.dataUrl]));

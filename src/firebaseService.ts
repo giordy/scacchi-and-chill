@@ -407,13 +407,50 @@ export async function replaceGameLink(old: HistoryGame, next: HistoryGame): Prom
 }
 
 // A result decided by the organizer (lib/decisions.ts) on a game, or none to give Lichess' back.
-// Only the field `decision`: the state read from Lichess stays.
+// Only the field `decision`, with the result and its time: the state read from Lichess stays. The
+// organizer's note goes to the private document (saveDecisionNote): the games are public.
 export async function saveGameDecision(game: Pick<HistoryGame, "round" | "white" | "black">, decision: GameDecision | null): Promise<void> {
   const ref = doc(db, "tournaments", TOURNAMENT_DOC_ID, "games", gameDocIdOf(game));
   await updateDoc(ref, {
-    decision: decision ? JSON.parse(JSON.stringify(decision)) : deleteField(),
+    decision: decision ? { result: decision.result, at: decision.at } : deleteField(),
     updatedAt: new Date().toISOString(),
   });
+}
+
+// The organizer's notes on decided games, by game document: private/decisionNotes, never public
+const decisionNotesRef = () => doc(db, "tournaments", TOURNAMENT_DOC_ID, "private", "decisionNotes");
+
+export async function readDecisionNotes(): Promise<Record<string, string>> {
+  const snap = await getDoc(decisionNotesRef());
+  const notes = snap.exists() ? snap.data().notes : undefined;
+  if (!notes || typeof notes !== "object") return {};
+  return Object.fromEntries(Object.entries(notes as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"));
+}
+
+export const decisionNoteKey = (game: Pick<HistoryGame, "round" | "white" | "black">) => gameDocIdOf(game);
+
+// Writes a game's note, or takes it away (null or empty)
+export async function saveDecisionNote(game: Pick<HistoryGame, "round" | "white" | "black">, note: string | null): Promise<void> {
+  const text = note?.trim();
+  await setDoc(decisionNotesRef(), { notes: { [gameDocIdOf(game)]: text ? text : deleteField() } }, { merge: true });
+}
+
+// Notes an older version left on the public game documents: moved to the private document and taken
+// off the games, once the organizer is in. Returns how many moved
+export async function migrateDecisionNotes(): Promise<number> {
+  const snap = await getDocs(collection(db, "tournaments", TOURNAMENT_DOC_ID, "games"));
+  const withNote = snap.docs.filter((d) => {
+    const note = d.data().decision?.note;
+    return typeof note === "string";
+  });
+  for (const d of withNote) {
+    const { note, ...decision } = d.data().decision as Record<string, unknown>;
+    if (typeof note === "string" && note.trim()) {
+      await setDoc(decisionNotesRef(), { notes: { [d.id]: note.trim() } }, { merge: true });
+    }
+    await updateDoc(d.ref, { decision });
+  }
+  return withNote.length;
 }
 
 // 4b. Salva lo stato Lichess (esito, mosse, apertura) sulle partite corrispondenti

@@ -1,7 +1,8 @@
 // Results decided by the organizer (Turni → the game → "Risultato deciso dall'organizzatore"), in place
 // of Lichess': for a game past the time allowed (lib/overdue.ts) and without an agreement, or one never
 // started. Saved on the game document (field `decision`), beside the state read from Lichess, which
-// stays as it is: the game may still be open there. Removing the decision gives Lichess' result back.
+// stays as it is: the game may still be open there. The organizer's note is kept apart, in a private
+// document: the games are public. Removing the decision gives Lichess' result back.
 // Applied with the withdrawals (lib/withdrawals.ts applyWithdrawals), so the standings, the crosstable,
 // the cronaca, the bulletin and the archive read it as any other result; like the games decided at the
 // table it is out of the Elo del torneo, the Trofeo Pillsbury, the awards and the records (decidedAtTable).
@@ -13,13 +14,13 @@ export const DECISION_RESULTS: GameResult[] = ['1-0', '0-1', '½-½', '0-0'];
 
 const isResult = (v: unknown): v is GameResult => typeof v === 'string' && (DECISION_RESULTS as string[]).includes(v);
 
-// A decision as read from Firestore: undefined unless well formed
+// A decision as read from Firestore: undefined unless well formed. A note left on the game by an older
+// version is dropped: the organizer's notes are private (firebaseService migrateDecisionNotes moves it)
 export function cleanDecision(raw: unknown): GameDecision | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const d = raw as Record<string, unknown>;
   if (!isResult(d.result) || typeof d.at !== 'number' || !Number.isFinite(d.at)) return undefined;
-  const note = typeof d.note === 'string' && d.note.trim() ? d.note.trim() : undefined;
-  return { result: d.result, at: d.at, ...(note ? { note } : {}) };
+  return { result: d.result, at: d.at };
 }
 
 // The state of a decided game, as the rest of the site reads a result: 'decided' (a winner, or a draw

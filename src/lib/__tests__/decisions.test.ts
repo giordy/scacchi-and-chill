@@ -39,7 +39,8 @@ describe('the points of a result', () => {
 
 describe('a result decided by the organizer', () => {
   it('is read from Firestore only when well formed', () => {
-    expect(cleanDecision({ result: '0-0', at: 5, note: '  nessun accordo ' })).toEqual({ result: '0-0', at: 5, note: 'nessun accordo' });
+    // A note an older version left on the public game is never read from it: notes are private
+    expect(cleanDecision({ result: '0-0', at: 5, note: '  nessun accordo ' })).toEqual({ result: '0-0', at: 5 });
     expect(cleanDecision({ result: '1-0', at: 5, note: '  ' })).toEqual({ result: '1-0', at: 5 });
     expect(cleanDecision({ result: '2-0', at: 5 })).toBeUndefined();
     expect(cleanDecision({ result: '1-0' })).toBeUndefined();

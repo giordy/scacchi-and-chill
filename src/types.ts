@@ -82,7 +82,8 @@ export type GameResult = '1-0' | '0-1' | '½-½' | '0-0';
 export interface GameDecision {
   result: GameResult;
   at: number; // when it was decided, ms: the end of the game for the cronaca and the order of results
-  note?: string; // the organizer's reason, private to the organizer area
+  // The organizer's reason is not here: the games are public. It lives in the private document
+  // private/decisionNotes (firebaseService readDecisionNotes)
 }
 
 export interface GameRules {

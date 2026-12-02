@@ -29,7 +29,7 @@ import { adminAlerts } from './lib/adminAlerts';
 import { AdminLogin } from './views/AdminLogin';
 import { AdminConsole, AdminTab, isAdminTab } from './views/AdminConsole';
 import { useNameOf } from './components/Names';
-import { saveTournamentFullToFirebase } from './firebaseService';
+import { migrateDecisionNotes, saveTournamentFullToFirebase } from './firebaseService';
 import { errorMessage } from './lib/utils';
 import { usePledges } from './hooks/usePledges';
 import { pledgeKeys, pledgeStatus, rulesVersion, samePledgeKeys } from './lib/pledges';
@@ -107,6 +107,13 @@ export default function AdminApp({ config, setConfig, history, setHistory, games
     if (!admin.isAuthenticated || keysOk || !expectedKeys) return;
     saveTournamentFullToFirebase({ pledgeKeys: expectedKeys }).catch(saveFailed('dei giocatori che accettano il regolamento'));
   }, [admin.isAuthenticated, keysOk, expectedKeys?.join(',')]);
+  // Notes an older version left on the public games go to the private document, once per session
+  const notesMoved = useRef(false);
+  useEffect(() => {
+    if (!admin.isAuthenticated || notesMoved.current) return;
+    notesMoved.current = true;
+    migrateDecisionNotes().catch((e) => console.warn('Spostamento delle note dei risultati decisi non riuscito:', e));
+  }, [admin.isAuthenticated]);
   const updateSchedule = (updatedSchedule: NonNullable<AppConfig['schedule']>) => {
     setConfig((prev) => ({ ...prev, schedule: updatedSchedule }));
     saveTournamentFullToFirebase({ schedule: updatedSchedule }).catch(saveFailed('del calendario'));

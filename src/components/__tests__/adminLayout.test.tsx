@@ -444,9 +444,11 @@ describe('results decided by the organizer and games past the days allowed', () 
     expect(html).toContain('Su Lichess la partita è in corso, meno di 10 mosse');
     expect(html).not.toContain('Torna al risultato di Lichess');
     const taken = renderToStaticMarkup(
-      <DecisionPanel game={{ ...history[0], decision: { result: '0-0', at: Date.UTC(2026, 11, 15, 12), note: 'nessun accordo' } }} nameOf={(x) => x} flash={noop} onSaved={noop} />
+      <DecisionPanel game={{ ...history[0], decision: { result: '0-0', at: Date.UTC(2026, 11, 15, 12) } }} nameOf={(x) => x} flash={noop} onSaved={noop} />
     );
-    expect(taken).toContain('Deciso il 15 dicembre: <strong>0-0: persa per entrambi</strong>. Nota: nessun accordo');
+    // The note is private and read apart (private/decisionNotes), after the first render
+    expect(taken).toContain('Deciso il 15 dicembre: <strong>0-0: persa per entrambi</strong>.');
+    expect(taken).toContain('Nota (solo per te, facoltativa)');
     expect(taken).toContain('Torna al risultato di Lichess');
     expect(lichessSummary(undefined)).toBe('la sfida non è ancora stata accettata');
     expect(lichessSummary({ id: 'x', status: 'started' })).toBe('iniziata, ma nessuno ha ancora mosso');

@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GameResult, HistoryGame, LichessExportGame } from '../../types';
 import { DECISION_RESULTS, decisionLabel } from '../../lib/decisions';
-import { saveGameDecision } from '../../firebaseService';
+import { decisionNoteKey, readDecisionNotes, saveDecisionNote, saveGameDecision } from '../../firebaseService';
 import { gameProgress } from '../../lib/progress';
 import { errorMessage, getApproxMoves } from '../../lib/utils';
 import { pliesOf } from '../../lib/games';
@@ -39,12 +39,29 @@ export function DecisionPanel({
 }) {
   const decision = game.decision;
   const [result, setResult] = useState<GameResult | ''>(decision?.result ?? '');
-  const [note, setNote] = useState(decision?.note ?? '');
+  // The note is private (private/decisionNotes): read apart, the game itself is public
+  const [savedNote, setSavedNote] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!decision) return;
+    let live = true;
+    readDecisionNotes()
+      .then((notes) => {
+        if (!live) return;
+        const n = notes[decisionNoteKey(game)] ?? '';
+        setSavedNote(n);
+        setNote((typed) => typed || n);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [decision?.at, game.round, game.white, game.black]);
   const white = nameOf(game.white);
   const black = nameOf(game.black);
   const pairing = `${white} – ${black}`;
-  const changed = result !== '' && (result !== decision?.result || note.trim() !== (decision?.note ?? ''));
+  const changed = result !== '' && (result !== decision?.result || note.trim() !== savedNote);
 
   const save = async () => {
     if (!result) return;
@@ -57,8 +74,10 @@ export function DecisionPanel({
       return;
     setBusy(true);
     try {
-      const next = { result, at: decision?.at ?? Date.now(), ...(note.trim() ? { note: note.trim() } : {}) };
+      const next = { result, at: decision?.at ?? Date.now() };
       await saveGameDecision(game, next);
+      if (note.trim() !== savedNote) await saveDecisionNote(game, note.trim() || null);
+      setSavedNote(note.trim());
       onSaved({ ...game, decision: next });
       flash('ok', `Risultato registrato: ${pairing}, ${decisionLabel(result, white, black)}.`);
     } catch (e) {
@@ -73,6 +92,8 @@ export function DecisionPanel({
     setBusy(true);
     try {
       await saveGameDecision(game, null);
+      if (savedNote) await saveDecisionNote(game, null);
+      setSavedNote('');
       const { decision: _gone, ...rest } = game;
       onSaved(rest);
       setResult('');
@@ -90,7 +111,7 @@ export function DecisionPanel({
       {decision ? (
         <p className="note">
           ⚖️ Deciso il {day(decision.at)}: <strong>{decisionLabel(decision.result, white, black)}</strong>.
-          {decision.note ? ` Nota: ${decision.note}` : ''}
+          {savedNote ? ` Nota: ${savedNote}` : ''}
         </p>
       ) : (
         <p className="note">

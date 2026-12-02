@@ -34,6 +34,13 @@ describe('nightly backup script', () => {
     expect(parseBackup(JSON.stringify(backup)).summary).toMatchObject({ automatic: true, games: 3, players: 1 });
   });
 
+  it("never copies an organizer's note left on a decided game: the backup is public", () => {
+    const doc = { title: 'T', season: 'S', players: [], schedule: [] };
+    const games = [{ id: 'r1', round: '1', white: 'anna', black: 'bruno', url: 'u1', decision: { result: '0-0', at: 5, note: 'nessuno ha giocato' } }];
+    expect(toBackup(doc, games, []).history[0].decision).toEqual({ result: '0-0', at: 5 });
+    expect(JSON.stringify(toBackup(doc, games, []))).not.toContain('nessuno ha giocato');
+  });
+
   it('sorts keys at every level', () => {
     expect(JSON.stringify(sorted({ b: 1, a: { d: 1, c: [{ f: 1, e: 2 }] } }))).toBe('{"a":{"c":[{"e":2,"f":1}],"d":1},"b":1}');
   });
