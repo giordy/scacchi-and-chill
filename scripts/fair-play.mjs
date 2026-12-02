@@ -109,6 +109,12 @@ async function lichessGames(ids) {
   return out;
 }
 
+// A game worth analysing: standard chess, at least 10 plies, and finished. Never a game still open:
+// the engine's view of it (a move it would play, a mistake of the opponent) would help whoever reads
+// it, during the game, and nothing of it is saved
+export const isAnalysable = (g) =>
+  g.variant === 'standard' && !['created', 'started', 'aborted', 'noStart'].includes(g.status) && Boolean(g.moves) && g.moves.split(' ').length >= 10;
+
 // ---------- engine ----------
 
 // The engine's best lines in a position, scores from the side to move
@@ -308,7 +314,7 @@ async function main() {
   const data = await firestore(base, cfg.apiKey);
   const list = tournamentGames(data);
   const seasonOf = new Map(list.map((g) => [g.id, g]));
-  const games = (await lichessGames(list.map((g) => g.id))).filter((g) => g.variant === 'standard' && g.moves && g.moves.split(' ').length >= 10);
+  const games = (await lichessGames(list.map((g) => g.id))).filter(isAnalysable);
   console.log(`Partite da analizzare: ${games.length}.`);
 
   // The reference search of every position, then the quicker ones of the positions that count
@@ -349,7 +355,7 @@ async function main() {
       ...(g.winner ? { winner: g.winner } : {}),
       white: g.players.white.user?.id ?? '',
       black: g.players.black.user?.id ?? '',
-      finished: !['created', 'started'].includes(g.status),
+      finished: true,
       m: encodeMoves(records),
     });
   }

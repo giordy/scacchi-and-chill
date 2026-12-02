@@ -126,13 +126,13 @@ export const pct = (k: number, n: number) => (n ? (100 * k) / n : NaN);
 export interface MatchFilter {
   season?: string; // a season's label; all of them when missing
   since?: number; // games created from this time on (ms)
-  finishedOnly: boolean;
 }
 
+// Finished games only, always: the engine's view of a game still open (a move it would play, a
+// mistake of the opponent) would help whoever reads it, the organizer included. The Action does not
+// save them; a game saved before that rule is left out here
 export function filterGames(games: EngineMatchGame[], f: MatchFilter): EngineMatchGame[] {
-  return games.filter(
-    (g) => (!f.season || g.season === f.season) && (f.since === undefined || g.at >= f.since) && (!f.finishedOnly || g.finished)
-  );
+  return games.filter((g) => g.finished && (!f.season || g.season === f.season) && (f.since === undefined || g.at >= f.since));
 }
 
 // One player's side of a game

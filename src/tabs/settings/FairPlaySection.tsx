@@ -46,7 +46,8 @@ export function FairPlaySection() {
         <a href={FAIR_PLAY_WORKFLOW_URL} target="_blank" rel="noreferrer">
           Actions → Controllo fair play
         </a>{' '}
-        → «Run workflow». Dura 20-40 minuti (meno le volte dopo: rifà solo le partite nuove); poi la trovi qui.
+        → «Run workflow». Dura 20-40 minuti (meno le volte dopo: rifà solo le partite nuove); poi la trovi qui. Solo partite finite: il
+        parere del motore su una partita ancora aperta aiuterebbe chi lo legge, anche te.
       </p>
       {state !== 'ready' && (
         <button type="button" disabled={state === 'loading'} onClick={load}>
@@ -68,15 +69,14 @@ const range = (xs: number[]) => (xs.length ? (Math.min(...xs) === Math.max(...xs
 export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; games: EngineMatchGame[] }) {
   const [season, setSeason] = useState('');
   const [since, setSince] = useState('');
-  const [finishedOnly, setFinishedOnly] = useState(true);
   const [player, setPlayer] = useState('');
   const [gameId, setGameId] = useState('');
   const nameOf = (h: string) => index.names[h.toLowerCase()] ?? h;
   const fromMove = index.fromMove;
 
   const shown = useMemo(
-    () => filterGames(games, { season: season || undefined, since: since ? Date.parse(since) : undefined, finishedOnly }),
-    [games, season, since, finishedOnly]
+    () => filterGames(games, { season: season || undefined, since: since ? Date.parse(since) : undefined }),
+    [games, season, since]
   );
   const rows = useMemo(() => playerRows(shown, fromMove), [shown, fromMove]);
   const all = useMemo(() => pooled(rows), [rows]);
@@ -105,10 +105,6 @@ export function FairPlayAnalysis({ index, games }: { index: EngineMatchIndex; ga
         <div>
           <label htmlFor="fp-since" className="label-sm">Partite dal</label>
           <input id="fp-since" type="date" value={since} onChange={(e) => setSince(e.target.value)} />
-        </div>
-        <div className="inline align-end">
-          <input id="fp-finished" type="checkbox" checked={finishedOnly} onChange={(e) => setFinishedOnly(e.target.checked)} />
-          <label htmlFor="fp-finished">Solo partite finite</label>
         </div>
       </div>
 

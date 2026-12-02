@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeMoves, EngineMatchGame, filterGames, gamesOf, parseSeasonGames, playerRows, pooled, resultFor, summarize, wilson } from '../engineMatch';
 // @ts-expect-error a Node script without types
-import { bandOf, encodeMoves, FROM_MOVE, movesOf, namesOf, tournamentGames } from '../../../scripts/fair-play.mjs';
+import { bandOf, encodeMoves, FROM_MOVE, isAnalysable, movesOf, namesOf, tournamentGames } from '../../../scripts/fair-play.mjs';
 
 // A move record as scripts/fair-play.mjs makes it, in play and not forced unless said
 const rec = (ply: number, o: Record<string, unknown> = {}) => ({
@@ -98,6 +98,18 @@ describe('bandOf', () => {
   });
 });
 
+describe('isAnalysable', () => {
+  const moves = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7';
+  it('takes finished standard games of at least 10 plies, never one still open', () => {
+    expect(isAnalysable({ variant: 'standard', status: 'mate', moves })).toBe(true);
+    expect(isAnalysable({ variant: 'standard', status: 'started', moves })).toBe(false);
+    expect(isAnalysable({ variant: 'standard', status: 'created', moves })).toBe(false);
+    expect(isAnalysable({ variant: 'standard', status: 'aborted', moves })).toBe(false);
+    expect(isAnalysable({ variant: 'chess960', status: 'mate', moves })).toBe(false);
+    expect(isAnalysable({ variant: 'standard', status: 'resign', moves: 'e4 e5' })).toBe(false);
+  });
+});
+
 describe('tournamentGames and namesOf', () => {
   const data = {
     tournament: { season: 'Stagione 2', players: [{ handle: 'Anna', name: 'Anna' }] },
@@ -187,10 +199,10 @@ describe('players and games', () => {
     expect(all.cpLoss).toBe(10);
   });
 
-  it('filters by season, date and finished games', () => {
-    expect(filterGames(games, { finishedOnly: true }).map((g) => g.id)).toEqual(['g1', 'g3']);
-    expect(filterGames(games, { season: 'S2', finishedOnly: false }).map((g) => g.id)).toEqual(['g1', 'g2']);
-    expect(filterGames(games, { since: 2000, finishedOnly: false }).map((g) => g.id)).toEqual(['g1', 'g2']);
+  it('filters by season and date, and never shows a game still open', () => {
+    expect(filterGames(games, {}).map((g) => g.id)).toEqual(['g1', 'g3']);
+    expect(filterGames(games, { season: 'S2' }).map((g) => g.id)).toEqual(['g1']);
+    expect(filterGames(games, { since: 2000 }).map((g) => g.id)).toEqual(['g1']);
   });
 
   it("lists a player's games in order, with the result for their side", () => {
