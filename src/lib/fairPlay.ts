@@ -64,6 +64,21 @@ export function withEngineCheckRule(text: string): string {
   return text.trim() ? `${text.trimEnd()}\n• ${ENGINE_CHECK_RULE}` : text;
 }
 
+// Who was excluded because Lichess closed or marked the account comes back only if Lichess clears it,
+// and never with another account: decided during Stagione 2, in the rules from the next season. It
+// goes right after the rule that excludes (the one that annuls the results), else at the end
+export const RETURN_RULE =
+  "Chi viene escluso perché Lichess ha chiuso o segnalato il suo account può tornare nel torneo solo se Lichess lo riabilita; non può partecipare con un altro account.";
+
+export function withReturnRule(text: string): string {
+  if (text.includes(RETURN_RULE)) return text;
+  if (!text.trim()) return text;
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => l.includes('escluso dal torneo'));
+  if (at < 0) return `${text.trimEnd()}\n• ${RETURN_RULE}`;
+  return [...lines.slice(0, at + 1), `• ${RETURN_RULE}`, ...lines.slice(at + 1)].join('\n');
+}
+
 // Who can win no trophy this season, by lower-case handle: nobody until the rule applies
 export function outForFairPlay(
   ban: boolean | undefined,

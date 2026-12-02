@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWARDS_BAN_RULE, cheatCases, ENGINE_CHECK_RULE, outForFairPlay, withAwardsBanRule, withEngineCheckRule } from '../fairPlay';
+import { AWARDS_BAN_RULE, cheatCases, ENGINE_CHECK_RULE, outForFairPlay, RETURN_RULE, withAwardsBanRule, withEngineCheckRule, withReturnRule } from '../fairPlay';
 import { applyWithdrawals } from '../withdrawals';
 import { buildSeasonArchive } from '../seasons';
 import { currentSeasonActivity, archivedSeasonActivity } from '../activity';
@@ -110,6 +110,21 @@ describe('several games closed for cheating', () => {
     const left = applyWithdrawals(history, excluded);
     expect(cheatCases(left, states).map((c) => [c.handle, c.count])).toEqual([['dario', 1], ['carla', 1]]);
     expect([...outForFairPlay(true, left, states)]).toEqual(['dario', 'carla']);
+  });
+});
+
+describe('withReturnRule', () => {
+  it('goes right after the rule that excludes, once', () => {
+    const old = DEFAULT_TOURNAMENT.fairPlayText!.replace(`\n• ${RETURN_RULE}`, '');
+    expect(old).not.toContain(RETURN_RULE);
+    const next = withReturnRule(old);
+    expect(next).toBe(DEFAULT_TOURNAMENT.fairPlayText);
+    expect(next).toContain(`i suoi risultati vengono annullati.\n• ${RETURN_RULE}\n• Non facciamo accuse nel gruppo`);
+    expect(withReturnRule(next)).toBe(next);
+  });
+  it('ends rules written otherwise, and leaves empty rules empty', () => {
+    expect(withReturnRule('• Niente motori.')).toBe(`• Niente motori.\n• ${RETURN_RULE}`);
+    expect(withReturnRule('')).toBe('');
   });
 });
 
