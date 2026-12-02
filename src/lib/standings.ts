@@ -1,5 +1,5 @@
 import { GameResult, HistoryGame, LichessExportGame, Player } from '../types';
-import { DOUBLE_LOSS, stateOf } from './games';
+import { byRound, DOUBLE_LOSS, stateOf } from './games';
 
 export interface PlayerStanding {
   handle: string;
@@ -12,9 +12,20 @@ export interface PlayerStanding {
   sb: number; // Sonneborn-Berger
 }
 
-// Crosstable cell: "1" win, "0" loss, "½" draw, "-" not played, "✕" same player
+// Crosstable cell: "1" win, "0" loss, "½" draw, "-" not played, "✕" same player. With andata and
+// ritorno a pair meets twice: the cell holds every result in round order, "1 ½"
 export type CrosstableResult = "1" | "0" | "½" | "-" | "✕";
-export type Crosstable = Record<string, Record<string, CrosstableResult>>;
+export type Crosstable = Record<string, Record<string, string>>;
+
+// How a cell reads at a glance: all wins, all losses, or anything else (a draw, or mixed legs)
+export function crossKind(cell: string): "win" | "loss" | "draw" | "empty" | "self" {
+  if (cell === "✕") return "self";
+  const results = cell.split(" ").filter((r) => r === "1" || r === "0" || r === "½");
+  if (results.length === 0) return "empty";
+  if (results.every((r) => r === "1")) return "win";
+  if (results.every((r) => r === "0")) return "loss";
+  return "draw";
+}
 
 // Statuses of a game that has not produced a result yet
 const UNFINISHED_STATUSES = new Set(["created", "started", "aborted", "noStart"]);
@@ -67,8 +78,13 @@ export function computeStandings(
       crosstable[p1.handle][p2.handle] = p1.handle === p2.handle ? "✕" : "-";
     });
   });
+  // Every result of a pair, by round: written into the cells once all games are read
+  const cells = new Map<string, Array<{ round: string; value: CrosstableResult }>>();
+  let round = "";
   const setCross = (a: string, b: string, value: CrosstableResult) => {
-    if (crosstable[a] && crosstable[b]) crosstable[a][b] = value;
+    if (!crosstable[a] || !crosstable[b]) return;
+    const key = `${a}\u0000${b}`;
+    cells.set(key, [...(cells.get(key) ?? []), { round, value }]);
   };
 
   const finished: Array<{ white: string; black: string; result: GameResult }> = [];
@@ -84,6 +100,7 @@ export function computeStandings(
 
     const result = scoredResult(s);
     if (!result) return;
+    round = g.round;
 
     stats[white].played++;
     stats[black].played++;
@@ -117,6 +134,11 @@ export function computeStandings(
       setCross(black, white, "½");
       finished.push({ white, black, result: "½-½" });
     }
+  });
+
+  cells.forEach((list, key) => {
+    const [a, b] = key.split("\u0000");
+    crosstable[a][b] = [...list].sort((x, y) => byRound(x.round, y.round)).map((c) => c.value).join(" ");
   });
 
   // Sonneborn-Berger: points of defeated opponents + half the points of drawn opponents

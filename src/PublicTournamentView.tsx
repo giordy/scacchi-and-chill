@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AppConfig, HistoryGame, LichessExportGame, Player, SeasonArchive, TournamentMeta } from "./types";
 import { SeasonsHistory } from "./components/SeasonsHistory";
 import { playerHref } from "./lib/routes";
-import { championText, computeStandings, isTied, leadersOf, leaderText, seasonStarted, sharedRanks } from "./lib/standings";
+import { championText, computeStandings, crossKind, isTied, leadersOf, leaderText, seasonStarted, sharedRanks } from "./lib/standings";
 import { RankCell } from "./components/RankCell";
 import { computeSeasonProgress } from "./lib/progress";
 import { DEFAULT_TOURNAMENT } from "./lib/tournament";
@@ -618,8 +618,7 @@ export function PublicTournamentView({
                     </td>
                     {standings.map((opp, colIdx) => {
                       const res = crosstable[p.handle]?.[opp.handle] ?? "-";
-                      const kind =
-                        rowIdx === colIdx ? "self" : res === "1" ? "win" : res === "0" ? "loss" : res === "½" ? "draw" : "empty";
+                      const kind = rowIdx === colIdx ? "self" : crossKind(res);
                       return (
                         <td key={opp.handle} className={`cross-cell ${kind}`}>
                           {kind === "self" ? "" : res}
@@ -632,7 +631,7 @@ export function PublicTournamentView({
               </tbody>
             </table>
           </div>
-          <p className="note note-top-xs">Ogni riga è il risultato del giocatore contro l'avversario della colonna.</p>
+          <p className="note note-top-xs">Ogni riga è il risultato del giocatore contro l'avversario della colonna; con andata e ritorno, i due risultati in ordine.</p>
         </section>
       )}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { championText, computeStandings, isTied, leadersOf, leaderText, podiumPlace, seasonStarted, sharedRanks } from '../standings';
+import { championText, computeStandings, crossKind, isTied, leadersOf, leaderText, podiumPlace, seasonStarted, sharedRanks } from '../standings';
 import { HistoryGame, LichessExportGame, Player } from '../../types';
 
 const players: Player[] = [
@@ -106,6 +106,27 @@ describe('computeStandings', () => {
       {}
     );
     expect(standings.map((s) => s.name)).toEqual(['Ada', 'Zeno']);
+  });
+
+  it('keeps both legs of a pair in the crosstable, in round order', () => {
+    const two: HistoryGame[] = [
+      // The return leg first in the list: the cell still reads andata, then ritorno
+      { round: '10', white: 'bruno', black: 'anna', url: 'https://lichess.org/rrrrrrrr' },
+      { round: '2', white: 'anna', black: 'bruno', url: 'https://lichess.org/aaaaaaaa' },
+    ];
+    const states = {
+      aaaaaaaa: { id: 'aaaaaaaa', status: 'mate', winner: 'white' as const },
+      rrrrrrrr: { id: 'rrrrrrrr', status: 'draw' },
+    };
+    const { crosstable } = computeStandings(players, two, states);
+    expect(crosstable.anna.bruno).toBe('1 ½');
+    expect(crosstable.bruno.anna).toBe('0 ½');
+    expect(crossKind('1 ½')).toBe('draw');
+    expect(crossKind('1 1')).toBe('win');
+    expect(crossKind('0 0')).toBe('loss');
+    expect(crossKind('1')).toBe('win');
+    expect(crossKind('-')).toBe('empty');
+    expect(crossKind('✕')).toBe('self');
   });
 
   it('fills the crosstable symmetrically', () => {

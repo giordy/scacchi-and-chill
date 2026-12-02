@@ -577,6 +577,9 @@ details .body {
   color: var(--muted);
 }
 
+/* Andata and ritorno: "1 ½" stays on one line */
+.cross-cell { white-space: nowrap; }
+
 .cross-cell.win {
   background: color-mix(in srgb, var(--win) 22%, transparent);
   color: var(--win);
