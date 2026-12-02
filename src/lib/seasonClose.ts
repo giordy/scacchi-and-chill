@@ -1,6 +1,6 @@
 import { GameAnalysis, HistoryGame, LichessExportGame, Player, ScheduledMatch, SeasonArchive, TournamentMeta } from '../types';
 import { archivedAnalyses, buildSeasonArchive, withChampion } from './seasons';
-import { withAwardsBanRule } from './fairPlay';
+import { withAwardsBanRule, withEngineCheckRule } from './fairPlay';
 
 // What closing a season writes, passed in so the order of the steps can be tested without Firestore
 export interface SeasonCloseIO {
@@ -53,9 +53,10 @@ export async function closeSeason(input: SeasonCloseInput, io: SeasonCloseIO): P
     roundEnds: [], // the next season's rounds start again from 1 (the length of a round stays)
     seeds: [], // the next season's esordienti get theirs at their first game (see lib/seeds.ts)
     // A game closed for cheating also costs the Trofeo Pillsbury and the awards: decided during
-    // Stagione 2 for the seasons after it, so it starts with the next one, and the rules say so
+    // Stagione 2 for the seasons after it, so it starts with the next one, and the rules say so. The
+    // rules also say, from then on, that a doubt can bring the private fair-play check
     fairPlayAwardsBan: true,
-    ...(meta.fairPlayText !== undefined ? { fairPlayText: withAwardsBanRule(meta.fairPlayText) } : {}),
+    ...(meta.fairPlayText !== undefined ? { fairPlayText: withEngineCheckRule(withAwardsBanRule(meta.fairPlayText)) } : {}),
   });
   if (input.clearSchedule) io.onUpdateSchedule([]);
   return snapshot;

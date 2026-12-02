@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWARDS_BAN_RULE, cheatCases, outForFairPlay, withAwardsBanRule } from '../fairPlay';
+import { AWARDS_BAN_RULE, cheatCases, ENGINE_CHECK_RULE, outForFairPlay, withAwardsBanRule, withEngineCheckRule } from '../fairPlay';
 import { applyWithdrawals } from '../withdrawals';
 import { buildSeasonArchive } from '../seasons';
 import { currentSeasonActivity, archivedSeasonActivity } from '../activity';
@@ -110,6 +110,19 @@ describe('several games closed for cheating', () => {
     const left = applyWithdrawals(history, excluded);
     expect(cheatCases(left, states).map((c) => [c.handle, c.count])).toEqual([['dario', 1], ['carla', 1]]);
     expect([...outForFairPlay(true, left, states)]).toEqual(['dario', 'carla']);
+  });
+});
+
+describe('withEngineCheckRule', () => {
+  it('ends the rules with the sentence on the fair-play check, once', () => {
+    const old = DEFAULT_TOURNAMENT.fairPlayText!.replace(`\n• ${ENGINE_CHECK_RULE}`, '');
+    const next = withEngineCheckRule(old);
+    expect(next).toBe(DEFAULT_TOURNAMENT.fairPlayText);
+    expect(next.endsWith(`privatamente all'organizzatore.\n• ${ENGINE_CHECK_RULE}`)).toBe(true);
+    expect(withEngineCheckRule(next)).toBe(next);
+  });
+  it('leaves empty rules empty', () => {
+    expect(withEngineCheckRule('  ')).toBe('  ');
   });
 });
 

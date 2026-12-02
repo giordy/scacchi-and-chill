@@ -52,6 +52,18 @@ export function withAwardsBanRule(text: string): string {
   return text.trim() ? `${text.trimEnd()}\n• ${AWARDS_BAN_RULE}` : text;
 }
 
+// The private fair-play check (Giocatori -> Controllo fair play, lib/engineMatch.ts): decided during
+// Stagione 2, said in the rules from the next season on, so that everyone knows before accepting them.
+// It runs only on a doubt, and decides nothing: Lichess does. The sentence goes in when a season is
+// closed (lib/seasonClose.ts), last, after the one on doubts written privately to the organizer
+export const ENGINE_CHECK_RULE =
+  "Se c’è un dubbio, l’organizzatore può analizzare con un motore le partite già finite e confrontarle con quelle degli altri giocatori; se i numeri lo giustificano, ne parla in privato con il giocatore e può chiedere una verifica a Lichess, che decide.";
+
+export function withEngineCheckRule(text: string): string {
+  if (text.includes(ENGINE_CHECK_RULE)) return text;
+  return text.trim() ? `${text.trimEnd()}\n• ${ENGINE_CHECK_RULE}` : text;
+}
+
 // Who can win no trophy this season, by lower-case handle: nobody until the rule applies
 export function outForFairPlay(
   ban: boolean | undefined,

@@ -104,6 +104,8 @@ describe('closeSeason', () => {
     const patch = io.onUpdateTournamentMeta.mock.calls[0]![0];
     expect(patch.fairPlayAwardsBan).toBe(true);
     expect(patch.fairPlayText).toMatch(/perde la partita e i punti del turno\. Per tutta la stagione non può vincere lo Scudetto, il Trofeo Pillsbury né gli altri premi/);
+    // ... and that a doubt can bring the private fair-play check, at the end
+    expect(patch.fairPlayText).toMatch(/\n• Se c’è un dubbio, l’organizzatore può analizzare con un motore le partite già finite.*verifica a Lichess, che decide\.$/);
     // The season being closed is archived as it was played, without the new rule
     expect(archives).toHaveLength(1);
   });

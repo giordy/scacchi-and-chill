@@ -101,6 +101,7 @@ Quando nasce un dubbio su un giocatore, in **Giocatori → Controllo fair play**
 - **Solo partite finite**: quelle in corso non vengono analizzate né salvate. Il parere del motore su una partita ancora aperta (la mossa che avrebbe giocato, un errore dell'avversario) aiuterebbe chi lo legge, organizzatore compreso, e il regolamento lo vieta.
 - Il repository è pubblico e i log dei workflow anche: lo script scrive nei log solo conteggi, e il workflow non chiede nomi.
 - Sono indizi, mai prove: con poche partite i numeri ballano, e chi migliora davvero li muove. Se il dubbio resta, la strada è segnalarlo a Lichess.
+- **Nel regolamento**: chiudendo la Stagione 2 (e ogni stagione dopo, se manca) il testo di fair play finisce con una frase che lo dice a tutti prima di accettare: in caso di dubbio l'organizzatore può analizzare le partite finite e confrontarle con quelle degli altri, ne parla in privato con il giocatore e può chiedere una verifica a Lichess, che decide (`ENGINE_CHECK_RULE` in `src/lib/fairPlay.ts`). È anche nel regolamento di partenza di un torneo nuovo.
 
 Per provarlo in locale: `node scripts/fair-play.mjs` (serve Stockfish: `STOCKFISH` indica il programma) scrive `fair-play/fair-play.json` invece di salvare su Firestore; la cartella `fair-play/` non va nel repository.
 
