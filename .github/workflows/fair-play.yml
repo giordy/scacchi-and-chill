@@ -65,7 +65,7 @@ jobs:
       # The searches of the earlier runs: a new run searches only the new games and moves. They hold
       # only the engine's lines of public games
       - name: Restore the searches
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: fair-play/cache
           key: fair-play-${{ github.run_id }}
