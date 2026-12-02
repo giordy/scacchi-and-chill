@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWARDS_BAN_RULE, cheatCases, ENGINE_CHECK_RULE, outForFairPlay, RETURN_RULE, withAwardsBanRule, withEngineCheckRule, withReturnRule } from '../fairPlay';
+import { AWARDS_BAN_RULE, cheatCases, ENGINE_CHECK_RULE, MARKED_ACCOUNT, outForFairPlay, RETURN_RULE, withAwardsBanRule, withEngineCheckRule, withMarkedAccountRule, withReturnRule } from '../fairPlay';
 import { applyWithdrawals } from '../withdrawals';
 import { buildSeasonArchive } from '../seasons';
 import { currentSeasonActivity, archivedSeasonActivity } from '../activity';
@@ -125,6 +125,23 @@ describe('withReturnRule', () => {
   it('ends rules written otherwise, and leaves empty rules empty', () => {
     expect(withReturnRule('• Niente motori.')).toBe(`• Niente motori.\n• ${RETURN_RULE}`);
     expect(withReturnRule('')).toBe('');
+  });  it('puts right the earlier wording', () => {
+    const before = '• Escluso dal torneo.\n• Chi viene escluso perché Lichess ha chiuso o segnalato il suo account può tornare nel torneo solo se Lichess lo riabilita; non può partecipare con un altro account.';
+    expect(withReturnRule(before)).toBe(`• Escluso dal torneo.\n• ${RETURN_RULE}`);
+  });
+});
+
+describe('withMarkedAccountRule', () => {
+  it('counts a marked account as a closed one, once, with either apostrophe', () => {
+    const rule = 'Alla seconda volta, o se Lichess chiude l’account, è escluso dal torneo.';
+    const next = withMarkedAccountRule(rule);
+    expect(next).toBe(`Alla seconda volta, o se Lichess chiude l’account ${MARKED_ACCOUNT}, è escluso dal torneo.`);
+    expect(withMarkedAccountRule(next)).toBe(next);
+    expect(withMarkedAccountRule("se Lichess chiude l'account, fuori")).toBe(`se Lichess chiude l'account ${MARKED_ACCOUNT}, fuori`);
+    expect(withMarkedAccountRule('• Niente motori.')).toBe('• Niente motori.');
+  });
+  it('is already in the default rules', () => {
+    expect(DEFAULT_TOURNAMENT.fairPlayText).toContain(`se Lichess chiude l’account ${MARKED_ACCOUNT}, è escluso`);
   });
 });
 

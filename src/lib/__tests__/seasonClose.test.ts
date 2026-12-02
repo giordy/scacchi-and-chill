@@ -110,7 +110,7 @@ describe('closeSeason', () => {
     // The withdrawal rules say what a late substitute does
     expect(patch.withdrawalText).toMatch(/^• Chi si ritira esce\.\n• Se per chi si ritira si trova un sostituto a stagione in corso/);
     // ... that who was excluded by Lichess comes back only if Lichess clears them
-    expect(patch.fairPlayText).toContain('può tornare nel torneo solo se Lichess lo riabilita; non può partecipare con un altro account.');
+    expect(patch.fairPlayText).toContain('chiuso il suo account o lo ha contrassegnato per violazione delle regole può tornare nel torneo solo se Lichess lo riabilita; non può partecipare con un altro account.');
     // ... and that a doubt can bring the private fair-play check, at the end
     expect(patch.fairPlayText).toMatch(/\n• Se c’è un dubbio, l’organizzatore può analizzare con un motore le partite già finite.*verifica a Lichess, che decide\.$/);
     // The season being closed is archived as it was played, without the new rule
