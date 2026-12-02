@@ -3,11 +3,12 @@ import { AppConfig, HistoryGame, LichessExportGame, Player, ScheduledMatch, Seas
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { RosterSection } from './settings/RosterSection';
 import { WithdrawalSection } from './settings/WithdrawalSection';
+import { FairPlaySection } from './settings/FairPlaySection';
 
 type Flash = (kind: 'ok' | 'err', text: string, items?: string[]) => void;
 
 // The players: the register of everyone who ever took part (names, who plays the current season)
-// and the withdrawals during the season
+// and the withdrawals during the season, and the private fair-play check
 export function PlayersTab({
   config,
   history,
@@ -55,6 +56,10 @@ export function PlayersTab({
           onUpdatePlayers={onUpdatePlayers}
           onUpdateSchedule={onUpdateSchedule}
         />
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Controllo fair play" id="fair-play">
+        <FairPlaySection />
       </CollapsibleSection>
     </div>
   );

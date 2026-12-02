@@ -60,11 +60,11 @@ describe('admin layout', () => {
     expect(html).not.toContain('Token API Lichess');
   });
 
-  it('has the register and the withdrawals in Giocatori, current players first', () => {
+  it('has the register, the withdrawals and the fair-play check in Giocatori, current players first', () => {
     const html = renderToStaticMarkup(
       <PlayersTab config={config} history={[]} setHistory={noop as any} gameStates={{}} seasons={[]} flash={noop} onUpdateTournamentMeta={noop} onUpdatePlayers={noop} onUpdateSchedule={noop} />
     );
-    expect(summaries(html)).toEqual(['Registro dei giocatori', 'Ritiri']);
+    expect(summaries(html)).toEqual(['Registro dei giocatori', 'Ritiri', 'Controllo fair play']);
     expect(html).toContain(`In questa stagione (${config.players.length})`);
     expect(html).toContain('Togli dalla stagione');
     // Nobody in the history here, but current players cannot be deleted either

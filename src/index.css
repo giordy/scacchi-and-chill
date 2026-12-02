@@ -4563,3 +4563,16 @@ button.btn-mini.btn-go {
 /* The page dimmed behind the open list, so the list stands out (in dark mode too) */
 .alerts-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, 0.45); }
 .alerts-anchor { position: relative; z-index: 60; }
+
+/* The fair-play check (Giocatori -> Controllo fair play) */
+.add-form-fair-play { grid-template-columns: 1fr 1fr auto; margin: 10px 0; }
+@media (max-width: 520px) {
+  .add-form-fair-play { grid-template-columns: 1fr 1fr; }
+}
+.fair-play-table { font-size: 14px; }
+.fair-play-table th, .fair-play-table td { padding: 6px 8px; white-space: nowrap; }
+.fair-play-table tr.is-few td { opacity: 0.55; }
+.fair-play-table tr.is-selected td { background: var(--bg); font-weight: 700; }
+.fair-play-table tr.is-reference td { font-style: italic; border-top: 1px solid var(--line); }
+.fair-play-moves tr.is-match td:nth-child(2) { font-weight: 700; }
+.fair-play-heading { margin: 16px 0 6px; font-size: 15px; }

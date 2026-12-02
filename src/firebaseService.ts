@@ -32,6 +32,7 @@ import {
 } from "./types";
 import { cleanDecision } from "./lib/decisions";
 import type { SyncStatus } from "./lib/syncHealth";
+import { EngineMatchGame, EngineMatchIndex, parseIndex, parseSeasonGames } from "./lib/engineMatch";
 
 const firebaseConfig = {
   apiKey: firebaseConfigRaw.apiKey,
@@ -223,6 +224,17 @@ export async function readOrganizerPush(): Promise<OrganizerPushDevice[]> {
 
 export async function saveOrganizerPush(subscriptions: OrganizerPushDevice[]): Promise<void> {
   await setDoc(organizerPushRef(), { subscriptions, updatedAt: new Date().toISOString() });
+}
+
+// The fair-play check (lib/engineMatch.ts): written by the GitHub Action "Controllo fair play", read
+// here only, when the organizer asks for it. null while no analysis was saved
+export async function readEngineMatch(): Promise<{ index: EngineMatchIndex; games: EngineMatchGame[] } | null> {
+  const ref = (id: string) => doc(db, "tournaments", TOURNAMENT_DOC_ID, "private", id);
+  const snap = await getDoc(ref("fairPlay"));
+  const index = snap.exists() ? parseIndex(snap.data()) : null;
+  if (!index) return null;
+  const seasons = await Promise.all(index.seasons.map((s) => getDoc(ref(s.doc))));
+  return { index, games: seasons.flatMap((d) => (d.exists() ? parseSeasonGames(d.data().data) : [])) };
 }
 
 // When the automatic results sync last ran (lib/syncHealth.ts): written by the GitHub Action

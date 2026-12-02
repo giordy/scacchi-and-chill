@@ -1,18 +1,25 @@
-// Fair-play check for the organizer: how close each player's moves are to Stockfish's, game by game.
-// Private and offline: it reads the public data (Firestore) and the games' moves from Lichess, and
-// writes a report for the organizer only. Nothing is saved on Firestore or shown on the site.
-// The numbers are hints, never proof: few games, correspondence play (where the Lichess opening
-// explorer may be allowed) and a player who improves fast can all move them.
-// Needs Stockfish: STOCKFISH names the binary, as for scripts/analyse-games.mjs (the site's analysis
-// uses the official Stockfish 19 build, see .github/workflows/sync-results.yml).
-// Usage: node scripts/fair-play.mjs [--nodes 800000] [--workers 4] [--from-move 11] [--out fair-play]
+// Fair-play check (GitHub Action "Controllo fair play", started by hand): how close each player's
+// moves are to Stockfish's, game by game, in every season. The organizer area shows it
+// (src/lib/engineMatch.ts, Giocatori -> Controllo fair play); nothing reaches the public site.
+// It reads the games from Firestore (public) and their moves from Lichess, with the accounts that
+// really played them, searches every position and saves the result in the private documents
+// tournaments/<id>/private/fairPlay (the index) and private/fairPlay-<season> (the games).
+// The repository is public, and so are the Action's logs: the script prints counts only, never a
+// name, a game or a number about a player.
+// Hints, never proof: few games, and a player who improves fast, move these numbers too.
+// Needs Stockfish: STOCKFISH names the binary, as for scripts/analyse-games.mjs (the Action installs
+// the official Stockfish 19 build). Saving needs the secret FIREBASE_SERVICE_ACCOUNT.
+// Usage: node scripts/fair-play.mjs [--save] [--nodes 800000] [--workers 4] [--cache fair-play/cache]
+//        without --save the result goes to fair-play/fair-play.json
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Chess } from 'chess.js';
 import { startEngine } from './analyse-games.mjs';
-import { plain } from './backup.mjs';
 import { winPercent } from './analysis.mjs';
+import { plain } from './backup.mjs';
+import { accessToken, patchFields } from './sync-results.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TOURNAMENT_DOC_ID = 'scacchi-and-chill-official';
@@ -23,59 +30,64 @@ function option(name, fallback) {
 }
 const NODES = Number(option('nodes', 800000));
 const WORKERS = Number(option('workers', Math.max(1, os.cpus().length)));
-// Moves before this one (for each side) are left out: the opening, where the Lichess explorer and
-// memory explain good moves as well as an engine
-const FROM_MOVE = Number(option('from-move', 11));
-const OUT = path.resolve(option('out', path.join(ROOT, 'fair-play')));
+const CACHE = path.resolve(option('cache', path.join(ROOT, 'fair-play', 'cache')));
+// Moves before this one (for each side) are the opening: memory, study and the opening explorer
+// explain good moves there as well as an engine
+export const FROM_MOVE = 11;
 // A position is "in play" while the mover's chances are between these: decided positions say little
-const IN_PLAY = [18, 82];
-// A position has an only move when the best is this much better (winning chances) than the second
-const ONLY_MOVE_GAP = 15;
-const MISTAKE = 10;
-const BLUNDER = 20;
+export const IN_PLAY = [18, 82];
+// A real choice: the second best move within this many points of chances of the first
+export const CHOICE_GAP = 5;
+const MULTI_PV = 3;
+// The quicker searches that say what a player always following an engine would score against ours
+export const BAND_NODES = [50000, 300000];
+// A Firestore document holds at most 1 MiB
+const MAX_DOC = 900000;
 
 // ---------- data ----------
 
 const fieldsOf = (f = {}) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, plain(v)]));
 
-async function firestore() {
-  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-applet-config.json'), 'utf8'));
-  const base =
-    `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/` +
-    `${encodeURIComponent(cfg.firestoreDatabaseId || '(default)')}/documents/tournaments/${TOURNAMENT_DOC_ID}`;
-  const doc = await (await fetch(`${base}?key=${cfg.apiKey}`)).json();
+async function firestore(base, key) {
+  const doc = await (await fetch(`${base}?key=${key}`)).json();
   const list = async (collectionId) => {
-    const res = await fetch(`${base}:runQuery?key=${cfg.apiKey}`, {
+    const res = await fetch(`${base}:runQuery?key=${key}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ structuredQuery: { from: [{ collectionId }] } }),
     });
     if (!res.ok) throw new Error(`Firestore: HTTP ${res.status} leggendo ${collectionId}`);
-    return (await res.json()).filter((r) => r.document).map((r) => fieldsOf(r.document.fields));
+    return (await res.json()).filter((r) => r.document).map((r) => ({ docId: r.document.name.split('/').pop(), ...fieldsOf(r.document.fields) }));
   };
   return { tournament: fieldsOf(doc.fields), games: await list('games'), seasons: await list('seasons') };
 }
 
 const idFromUrl = (url) => String(url || '').match(/lichess\.org\/([A-Za-z0-9]{8})/)?.[1];
 
-// Every game of the tournament: id, season label, round
-function tournamentGames({ tournament, games, seasons }) {
+// Every game of the tournament: Lichess id and season (key of its document, label). Games decided by
+// the organizer are left out: their moves are not what decided them
+export function tournamentGames({ tournament, games, seasons }) {
   const out = new Map();
   for (const s of seasons) {
-    for (const g of s.games || []) if (g.id) out.set(g.id, { id: g.id, season: s.title || s.id, round: g.round });
+    const season = { key: s.docId, label: s.season || s.title || s.docId };
+    for (const g of s.games || []) if (g.id && !g.decision) out.set(g.id, { id: g.id, ...season });
   }
+  const current = { key: 'current', label: tournament.season || 'Stagione in corso' };
   for (const g of games) {
     const id = idFromUrl(g.url) || g.lichess?.id;
-    if (id && !g.decision) out.set(id, { id, season: tournament.season || 'Stagione in corso', round: g.round });
+    if (id && !g.decision) out.set(id, { id, ...current });
   }
   return [...out.values()];
 }
 
-function names({ tournament, seasons }) {
+export function namesOf({ tournament, seasons }) {
   const n = {};
   for (const s of seasons) {
     for (const p of s.standings || []) if (p.handle && p.name) n[p.handle.toLowerCase()] = p.name;
-    for (const d of s.departures || []) if (d.handle && d.name) n[d.handle.toLowerCase()] = d.name;
+    for (const d of s.departures || []) {
+      if (d.handle && d.name) n[d.handle.toLowerCase()] = d.name;
+      if (d.replacedBy?.handle && d.replacedBy?.name) n[d.replacedBy.handle.toLowerCase()] = d.replacedBy.name;
+    }
   }
   for (const p of tournament.players || []) if (p.handle && p.name) n[p.handle.toLowerCase()] = p.name;
   return n;
@@ -85,10 +97,11 @@ function names({ tournament, seasons }) {
 async function lichessGames(ids) {
   const out = [];
   for (let i = 0; i < ids.length; i += 300) {
-    const res = await fetch('https://lichess.org/api/games/export/_ids?moves=true&opening=true&clocks=false&evals=false', {
+    const res = await fetch('https://lichess.org/api/games/export/_ids?moves=true&clocks=false&evals=false&opening=false', {
       method: 'POST',
       headers: { Accept: 'application/x-ndjson', 'Content-Type': 'text/plain' },
       body: ids.slice(i, i + 300).join(','),
+      signal: AbortSignal.timeout(120000),
     });
     if (!res.ok) throw new Error(`Lichess: HTTP ${res.status}`);
     for (const line of (await res.text()).split('\n')) if (line.trim()) out.push(JSON.parse(line));
@@ -98,10 +111,8 @@ async function lichessGames(ids) {
 
 // ---------- engine ----------
 
-const MULTI_PV = 3;
-
 // The engine's best lines in a position, scores from the side to move
-function parseLines(out) {
+export function parseLines(out) {
   const lines = {};
   for (const l of out) {
     const m = l.match(/^info .*\bmultipv (\d+) .*\bscore (cp|mate) (-?\d+).*? pv (\S+)/);
@@ -112,21 +123,26 @@ function parseLines(out) {
     .map((k) => lines[k]);
 }
 
-// Every position of a game searched; cached on disk, so a new run only searches the new moves
-async function searchGame(e, game, cacheDir) {
-  const file = path.join(cacheDir, `${game.id}.json`);
-  const moves = game.moves.trim().split(/\s+/);
-  let cached = null;
+const readCache = (file) => {
   try {
-    cached = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {}
-  // A search made with another engine or depth is done again
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+// Every position of a game searched; cached on disk, so a new run only searches the new moves. A
+// search made with another engine or depth is done again
+async function searchGame(e, game) {
+  const file = path.join(CACHE, `${game.id}.json`);
+  const moves = game.moves.trim().split(/\s+/);
+  let cached = readCache(file);
   if (cached?.nodes !== NODES || cached?.engine !== e.name) cached = null;
   const positions = cached?.positions ?? [];
   const chess = new Chess();
   for (let i = 0; i <= moves.length; i++) {
     if (i > 0) chess.move(moves[i - 1]);
-    if (positions[i] && cached?.moves?.[i - 1] === moves[i - 1]) continue;
+    if (positions[i] && (i === 0 || cached?.moves?.[i - 1] === moves[i - 1])) continue;
     positions.length = i;
     if (chess.isGameOver()) {
       positions[i] = { end: chess.isCheckmate() ? 'mate' : 'draw' };
@@ -136,173 +152,233 @@ async function searchGame(e, game, cacheDir) {
     const out = await e.ask(`go nodes ${NODES}`, (l) => l.startsWith('bestmove'));
     positions[i] = { lines: parseLines(out), legal: chess.moves().length };
   }
-  fs.writeFileSync(file, JSON.stringify({ id: game.id, engine: e.name, nodes: NODES, moves, positions }));
-  return positions;
+  const alt = cached?.moves?.join(' ') === moves.join(' ') ? cached.alt ?? {} : {};
+  fs.writeFileSync(file, JSON.stringify({ id: game.id, engine: e.name, nodes: NODES, moves, positions, alt }));
+  return { positions, alt };
 }
 
-// ---------- metrics ----------
+// The quicker searches of the positions that count, for the band: cached like the others
+async function quickSearches(e, game, plies) {
+  const file = path.join(CACHE, `${game.id}.json`);
+  const cached = readCache(file);
+  const alt = cached.alt ?? {};
+  const fens = new Map();
+  const chess = new Chess();
+  game.moves
+    .trim()
+    .split(/\s+/)
+    .forEach((san, i) => {
+      if (plies.has(i + 1)) fens.set(i + 1, chess.fen());
+      chess.move(san);
+    });
+  for (const nodes of BAND_NODES) {
+    const done = (alt[nodes] ??= {});
+    for (const [ply, fen] of fens) {
+      if (done[ply]) continue;
+      e.send(`position fen ${fen}`);
+      const out = await e.ask(`go nodes ${nodes}`, (l) => l.startsWith('bestmove'));
+      done[ply] = out[out.length - 1].split(' ')[1];
+    }
+  }
+  fs.writeFileSync(file, JSON.stringify({ ...cached, alt }));
+  return alt;
+}
+
+// ---------- the moves ----------
 
 const toCp = (s) => (s.mate !== undefined ? (s.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, s.cp)));
 const neg = (s) => (s.mate !== undefined ? { mate: -s.mate } : { cp: -s.cp });
-// Lichess' accuracy of a move from the winning chances it lost
-const accuracy = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 
-// The moves of one side, with what the engine thought of them
-function movesOf(game, positions) {
-  const moves = game.moves.trim().split(/\s+/);
+// Every move of a game with what the engine thought of it (positions: the searches of the positions
+// before each move, and of the last one)
+export function movesOf(moves, positions) {
   const chess = new Chess();
   const out = [];
   for (let i = 0; i < moves.length; i++) {
     const before = positions[i];
     const after = positions[i + 1];
+    const legal = chess.moves({ verbose: true });
+    const bestUci = before?.lines?.[0]?.uci;
+    const best = legal.find((m) => m.from + m.to + (m.promotion || '') === bestUci)?.san;
     const move = chess.move(moves[i]);
     const uci = move.from + move.to + (move.promotion || '');
-    if (!before?.lines?.length || !after) continue;
-    const best = before.lines[0].score;
-    const afterScore = after.end === 'mate' ? { mate: 1 } : after.end === 'draw' ? { cp: 0 } : after.lines?.[0] ? neg(after.lines[0].score) : null;
-    if (!afterScore) continue;
-    const wpBefore = winPercent(best);
-    const wpAfter = winPercent(afterScore);
-    const loss = Math.max(0, wpBefore - wpAfter);
-    const second = before.lines[1] ? winPercent(before.lines[1].score) : null;
+    const record = { ply: i + 1, moveNumber: Math.floor(i / 2) + 1, san: moves[i], uci, best };
+    const afterScore = !after
+      ? null
+      : after.end === 'mate'
+        ? { mate: 1 }
+        : after.end === 'draw'
+          ? { cp: 0 }
+          : after.lines?.[0]
+            ? neg(after.lines[0].score)
+            : null;
+    if (!before?.lines?.length || !afterScore) {
+      out.push(record);
+      continue;
+    }
+    const lines = before.lines;
+    const wpBefore = winPercent(lines[0].score);
+    const second = lines[1] ? winPercent(lines[1].score) : null;
     out.push({
-      ply: i + 1,
-      color: i % 2 === 0 ? 'white' : 'black',
-      san: moves[i],
-      moveNumber: Math.floor(i / 2) + 1,
-      top1: before.lines[0].uci === uci,
-      top3: before.lines.some((l) => l.uci === uci),
-      cpLoss: Math.max(0, toCp(best) - toCp(afterScore)),
-      loss,
-      accuracy: accuracy(loss),
+      ...record,
+      analysed: true,
+      top1: lines[0].uci === uci,
+      top3: lines.some((l) => l.uci === uci),
       inPlay: wpBefore >= IN_PLAY[0] && wpBefore <= IN_PLAY[1],
-      forced: before.legal === 1,
-      onlyMove: second !== null && wpBefore - second >= ONLY_MOVE_GAP && wpBefore >= IN_PLAY[0],
+      forced: legal.length === 1,
+      choice: second !== null && wpBefore - second <= CHOICE_GAP,
+      cpLoss: Math.max(0, toCp(lines[0].score) - toCp(afterScore)),
+      loss: Math.max(0, wpBefore - winPercent(afterScore)),
     });
   }
   return out;
 }
 
-function summary(moves) {
-  const counted = moves.filter((m) => m.moveNumber >= FROM_MOVE && !m.forced);
-  const play = counted.filter((m) => m.inPlay);
-  const only = counted.filter((m) => m.onlyMove);
-  const pct = (a, b) => (b ? (100 * a) / b : NaN);
-  const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : NaN);
-  return {
-    moves: counted.length,
-    inPlay: play.length,
-    top1: pct(play.filter((m) => m.top1).length, play.length),
-    top3: pct(play.filter((m) => m.top3).length, play.length),
-    acpl: mean(play.map((m) => m.cpLoss)),
-    accuracy: mean(play.map((m) => m.accuracy)),
-    mistakes: pct(counted.filter((m) => m.loss >= MISTAKE).length, counted.length),
-    blunders: counted.filter((m) => m.loss >= BLUNDER).length,
-    onlyFound: only.filter((m) => m.loss < 3).length,
-    onlyTotal: only.length,
-  };
+// One token per move, decoded by src/lib/engineMatch.ts decodeMoves: "san/best/flags/cpLoss/loss"
+export function encodeMoves(records) {
+  return records
+    .map((r) => {
+      if (!r.analysed) return `${r.san}////`;
+      const flags = (r.top1 ? 't' : '') + (r.top3 ? '3' : '') + (r.inPlay ? 'p' : '') + (r.forced ? 'f' : '') + (r.choice ? 'c' : '');
+      return `${r.san}/${r.best ?? ''}/${flags}/${Math.round(r.cpLoss)}/${Math.round(r.loss)}`;
+    })
+    .join(' ');
 }
 
-// ---------- report ----------
+// The positions that count: in play, not forced, from FROM_MOVE on
+export const counts = (r) => r.analysed && r.inPlay && !r.forced && r.moveNumber >= FROM_MOVE;
 
-const f0 = (x) => (Number.isFinite(x) ? x.toFixed(0) : '–');
-const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '–');
-const row = (cells) => `| ${cells.join(' | ')} |`;
-const HEAD = ['Mosse', 'In gioco', 'Come il motore', 'Tra le prime 3', 'Perdita media (cp)', 'Precisione', 'Errori %', 'Svarioni', 'Mosse uniche trovate'];
-const cells = (s) => [s.moves, s.inPlay, `${f0(s.top1)}%`, `${f0(s.top3)}%`, f0(s.acpl), f0(s.accuracy), f1(s.mistakes), s.blunders, `${s.onlyFound}/${s.onlyTotal}`];
-const date = (ms) => new Date(ms).toISOString().slice(0, 10);
-const result = (g, color) => (g.winner ? (g.winner === color ? 'vinta' : 'persa') : ['draw', 'stalemate'].includes(g.status) ? 'patta' : g.status === 'started' ? 'in corso' : g.status);
-
-function report(entries, nameOf, engineName) {
-  const players = new Map();
-  for (const e of entries) {
-    for (const color of ['white', 'black']) {
-      const handle = e.game.players[color].user?.id;
-      if (!handle) continue;
-      if (!players.has(handle)) players.set(handle, []);
-      players.get(handle).push({ ...e, color, moves: e.moves.filter((m) => m.color === color) });
+// What a player always following each quicker search would score against the reference
+export function bandOf(entries) {
+  return BAND_NODES.map((nodes) => {
+    let n = 0;
+    let match = 0;
+    let nc = 0;
+    let choice = 0;
+    for (const { records, alt } of entries) {
+      for (const r of records.filter(counts)) {
+        const quick = alt?.[nodes]?.[r.ply];
+        if (!quick) continue;
+        const same = quick === r.bestUci;
+        n++;
+        match += same ? 1 : 0;
+        if (r.choice) {
+          nc++;
+          choice += same ? 1 : 0;
+        }
+      }
     }
-  }
-  const label = (h) => (nameOf[h] ? `${nameOf[h]} (${h})` : h);
-  const L = [];
-  L.push('# Controllo fair play (privato)', '');
-  L.push(`${engineName}, ${NODES.toLocaleString('it-IT')} nodi a posizione. Contano le mosse dalla ${FROM_MOVE}ª in poi, non forzate.`);
-  L.push(`«In gioco»: posizioni in cui chi muove ha tra il ${IN_PLAY[0]}% e l'${IN_PLAY[1]}% di possibilità (né vinte né perse); «Come il motore», «Tra le prime 3», perdita media e precisione contano solo quelle.`);
-  L.push(`«Mosse uniche»: posizioni in cui la mossa migliore vale almeno ${ONLY_MOVE_GAP} punti di possibilità più della seconda; trovata = giocata quella o una che perde meno di 3 punti.`);
-  L.push(`Errori: mosse che perdono almeno ${MISTAKE} punti di possibilità; svarioni almeno ${BLUNDER}.`);
-  L.push('', 'Sono indizi, non prove: poche partite, corrispondenza (explorer delle aperture) e chi migliora davvero li muovono.', '');
-
-  L.push('## Tutte le partite', '', row(['Giocatore', 'Partite', ...HEAD]), row(Array(HEAD.length + 2).fill('---')));
-  const totals = [...players].map(([h, gs]) => [h, gs, summary(gs.flatMap((g) => g.moves))]).sort((a, b) => b[2].top1 - a[2].top1);
-  for (const [h, gs, s] of totals) L.push(row([label(h), gs.length, ...cells(s)]));
-
-  const seasons = [...new Set(entries.map((e) => e.season))];
-  for (const season of seasons) {
-    L.push('', `## ${season}`, '', row(['Giocatore', 'Partite', ...HEAD]), row(Array(HEAD.length + 2).fill('---')));
-    const rows = [...players]
-      .map(([h, gs]) => [h, gs.filter((g) => g.season === season)])
-      .filter(([, gs]) => gs.length)
-      .map(([h, gs]) => [h, gs, summary(gs.flatMap((g) => g.moves))])
-      .sort((a, b) => b[2].top1 - a[2].top1);
-    for (const [h, gs, s] of rows) L.push(row([label(h), gs.length, ...cells(s)]));
-  }
-
-  L.push('', '## Partita per partita', '');
-  for (const [h, gs] of [...players].sort((a, b) => label(a[0]).localeCompare(label(b[0])))) {
-    L.push(`### ${label(h)}`, '', row(['Data', 'Stagione', 'Colore', 'Avversario', 'Esito', ...HEAD, 'Partita']), row(Array(HEAD.length + 6).fill('---')));
-    for (const g of [...gs].sort((a, b) => a.game.createdAt - b.game.createdAt)) {
-      const opp = g.game.players[g.color === 'white' ? 'black' : 'white'].user?.id;
-      L.push(row([date(g.game.createdAt), g.season, g.color === 'white' ? 'bianco' : 'nero', label(opp), result(g.game, g.color), ...cells(summary(g.moves)), `https://lichess.org/${g.game.id}`]));
-    }
-    L.push('');
-  }
-  return L.join('\n');
+    return { nodes, match: n ? Math.round((100 * match) / n) : 0, choice: nc ? Math.round((100 * choice) / nc) : 0 };
+  });
 }
 
 // ---------- main ----------
 
-async function main() {
-  fs.mkdirSync(path.join(OUT, 'cache'), { recursive: true });
-  console.log('Leggo il torneo da Firestore…');
-  const data = await firestore();
-  const list = tournamentGames(data);
-  const seasonOf = new Map(list.map((g) => [g.id, g.season]));
-  console.log(`${list.length} partite; leggo le mosse da Lichess…`);
-  const games = (await lichessGames(list.map((g) => g.id))).filter((g) => g.variant === 'standard' && g.moves && g.moves.split(' ').length >= 10);
-  const positions = games.reduce((s, g) => s + g.moves.split(' ').length + 1, 0);
-  console.log(`${games.length} partite da analizzare, ${positions} posizioni, ${WORKERS} motori.`);
-
-  const queue = [...games];
-  const results = new Map();
-  let engineName = 'Stockfish';
+async function pool(items, work) {
+  const queue = [...items];
   let done = 0;
-  const started = Date.now();
   await Promise.all(
-    Array.from({ length: WORKERS }, async () => {
+    Array.from({ length: Math.min(WORKERS, items.length) }, async () => {
       const e = await startEngine();
-      engineName = e.name;
-      e.send(`setoption name MultiPV value ${MULTI_PV}`);
-      await e.ask('isready', (l) => l === 'readyok');
       try {
-        for (let g = queue.shift(); g; g = queue.shift()) {
-          results.set(g.id, await searchGame(e, g, path.join(OUT, 'cache')));
+        for (let it = queue.shift(); it; it = queue.shift()) {
+          await work(e, it);
           done++;
-          console.log(`${done}/${games.length} ${g.id} (${Math.round((Date.now() - started) / 1000)} s)`);
+          if (done % 10 === 0 || done === items.length) console.log(`${done}/${items.length}`);
         }
       } finally {
         e.quit();
       }
-    }),
+    })
   );
-
-  const entries = games.map((g) => ({ game: g, season: seasonOf.get(g.id), moves: movesOf(g, results.get(g.id)) }));
-  const md = report(entries, names(data), engineName);
-  fs.writeFileSync(path.join(OUT, 'report.md'), md);
-  fs.writeFileSync(
-    path.join(OUT, 'moves.json'),
-    JSON.stringify(entries.map((e) => ({ id: e.game.id, season: e.season, white: e.game.players.white.user?.id, black: e.game.players.black.user?.id, moves: e.moves }))),
-  );
-  console.log(`\nReport: ${path.join(OUT, 'report.md')}`);
 }
 
-await main();
+async function main() {
+  const save = process.argv.includes('--save');
+  const secret = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
+  if (save && !secret) {
+    console.log('Manca il secret FIREBASE_SERVICE_ACCOUNT: nessun controllo (vedi il README).');
+    return;
+  }
+  fs.mkdirSync(CACHE, { recursive: true });
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'firebase-applet-config.json'), 'utf8'));
+  const base =
+    `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/` +
+    `${encodeURIComponent(cfg.firestoreDatabaseId || '(default)')}/documents/tournaments/${TOURNAMENT_DOC_ID}`;
+  const data = await firestore(base, cfg.apiKey);
+  const list = tournamentGames(data);
+  const seasonOf = new Map(list.map((g) => [g.id, g]));
+  const games = (await lichessGames(list.map((g) => g.id))).filter((g) => g.variant === 'standard' && g.moves && g.moves.split(' ').length >= 10);
+  console.log(`Partite da analizzare: ${games.length}.`);
+
+  // The reference search of every position, then the quicker ones of the positions that count
+  const searched = new Map();
+  let engineName = 'Stockfish';
+  await pool(games, async (e, g) => {
+    engineName = e.name;
+    e.send(`setoption name MultiPV value ${MULTI_PV}`);
+    await e.ask('isready', (l) => l === 'readyok');
+    searched.set(g.id, await searchGame(e, g));
+  });
+  const entries = games.map((g) => {
+    const records = movesOf(g.moves.trim().split(/\s+/), searched.get(g.id).positions).map((r, i) => ({
+      ...r,
+      color: i % 2 === 0 ? 'white' : 'black',
+      bestUci: searched.get(g.id).positions[i]?.lines?.[0]?.uci,
+    }));
+    return { game: g, records };
+  });
+  console.log('Ricerche brevi, per il confronto con chi segue un motore…');
+  await pool(entries, async (e, entry) => {
+    e.send('setoption name MultiPV value 1');
+    await e.ask('isready', (l) => l === 'readyok');
+    entry.alt = await quickSearches(e, entry.game, new Set(entry.records.filter(counts).map((r) => r.ply)));
+  });
+
+  // A document per season, and the index
+  const bySeason = new Map();
+  for (const { game: g, records } of entries) {
+    const season = seasonOf.get(g.id);
+    if (!bySeason.has(season.key)) bySeason.set(season.key, { label: season.label, games: [] });
+    bySeason.get(season.key).games.push({
+      id: g.id,
+      season: season.label,
+      at: g.createdAt,
+      end: g.lastMoveAt,
+      status: g.status,
+      ...(g.winner ? { winner: g.winner } : {}),
+      white: g.players.white.user?.id ?? '',
+      black: g.players.black.user?.id ?? '',
+      finished: !['created', 'started'].includes(g.status),
+      m: encodeMoves(records),
+    });
+  }
+  const seasons = [...bySeason].map(([key, s]) => ({ key, label: s.label, doc: `fairPlay-${key}`, data: JSON.stringify(s.games) }));
+  for (const s of seasons) if (s.data.length > MAX_DOC) throw new Error(`I dati di una stagione superano ${MAX_DOC} byte: troppo per un documento.`);
+  const index = {
+    at: new Date().toISOString(),
+    engine: engineName,
+    nodes: NODES,
+    fromMove: FROM_MOVE,
+    names: namesOf(data),
+    band: bandOf(entries),
+    seasons: seasons.map(({ key, label, doc }) => ({ key, label, doc })),
+  };
+
+  if (!save) {
+    const out = path.join(ROOT, 'fair-play', 'fair-play.json');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify({ index, seasons: Object.fromEntries(seasons.map((s) => [s.doc, JSON.parse(s.data)])) }));
+    console.log(`Risultato in ${out}.`);
+    return;
+  }
+  const token = await accessToken(JSON.parse(secret));
+  // The seasons first: the index never points to a document not written yet
+  for (const s of seasons) await patchFields(base, token, `private/${s.doc}`, { data: s.data, at: index.at });
+  await patchFields(base, token, 'private/fairPlay', index);
+  console.log(`Salvato: ${seasons.length} stagioni.`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await main();
+}
