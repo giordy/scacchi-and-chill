@@ -77,7 +77,7 @@ describe('needText', () => {
     const games = [won('1', 'anna', 'bruno', 'white'), won('2', 'anna', 'carla', 'white'), won('1', 'bruno', 'carla', 'white'), todo('3', 'carla', 'bruno')];
     const anna = titleRace(players, games, {})!.needs[0];
     expect(anna).toEqual({ handle: 'anna', left: 0, alone: null, level: 0 });
-    expect(needText(anna)).toBe('ha finito le sue partite: nessuno può superarlo, ma può ancora essere raggiunto a pari punti');
+    expect(needText(anna)).toBe('ha finito le sue partite: nessuno può fare più punti, ma qualcuno può ancora arrivare a pari punti');
     expect(needText({ handle: 'a', left: 0, alone: null, level: null })).toBe('ha finito le sue partite: servono passi falsi degli altri');
   });
 });

@@ -98,7 +98,7 @@ export function needText(need: TitleNeed): string {
   // Games all played: nothing left to do but wait for the others
   if (need.left === 0) {
     return need.level !== null
-      ? 'ha finito le sue partite: nessuno può superarlo, ma può ancora essere raggiunto a pari punti'
+      ? 'ha finito le sue partite: nessuno può fare più punti, ma qualcuno può ancora arrivare a pari punti'
       : 'ha finito le sue partite: servono passi falsi degli altri';
   }
   if (need.alone !== null) {

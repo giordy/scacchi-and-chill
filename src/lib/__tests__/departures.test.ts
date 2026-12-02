@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { departuresOf, departureText, ownRows, replacedIn } from '../departures';
+import { beforeSubstitute, departuresOf, departureText, ownRows, replacedIn } from '../departures';
 import { buildSeasonArchive } from '../seasons';
 import { allTimeTable, careerOf } from '../allTime';
 import { ArchivedGame, SeasonArchive, SeasonDeparture, Withdrawal } from '../../types';
@@ -116,5 +116,16 @@ describe('a late substitute in the archive', () => {
     const rows = ownRows(standings, departuresOf(withdrawals), games);
     expect(rows.find((r) => r.handle === 'zeno')).toMatchObject({ played: 0, points: 0 });
     expect(rows.find((r) => r.handle === 'bruno')).toMatchObject({ played: 3, won: 2, lost: 1, points: 2 });
+  });
+});
+
+describe('the day a substitute started, in Italy', () => {
+  it('counts a game ended just after midnight in Italy as on that day', () => {
+    // 10 March 2026, 00:30 in Italy is 9 March, 23:30 UTC
+    const justAfter = Date.UTC(2026, 2, 9, 23, 30);
+    const justBefore = Date.UTC(2026, 2, 9, 22, 30); // 23:30 in Italy, 9 March
+    const d = { handle: 'gredip', name: 'Greta', mode: 'replaced' as const, replacedBy: { handle: 'matepaco', name: 'Paco' }, fromDate: '2026-03-10' };
+    expect(beforeSubstitute(d, '–', justAfter)).toBe(false);
+    expect(beforeSubstitute(d, '–', justBefore)).toBe(true);
   });
 });

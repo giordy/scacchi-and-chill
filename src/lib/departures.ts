@@ -2,6 +2,7 @@ import { scoreFor } from './standings';
 import { ArchivedGame, SeasonDeparture, Withdrawal } from '../types';
 import type { NameOf } from './roster';
 import { byRound } from './games';
+import { romeMidnight } from './roundDeadline';
 
 // The withdrawals of a season as the archive keeps them: no dates, no undo data
 export const departuresOf = (withdrawals: Withdrawal[] | undefined): SeasonDeparture[] =>
@@ -41,7 +42,11 @@ export const startKnown = (d: SeasonDeparture) => !!d.replacedBy && (!!d.fromRou
 // seasons archived since they were kept ("–" before): the day, then.
 export function beforeSubstitute(d: SeasonDeparture, round: string, end?: number): boolean {
   if (d.fromRound && /\d/.test(round)) return byRound(round, d.fromRound) < 0;
-  return !!d.fromDate && end !== undefined && end < Date.parse(d.fromDate);
+  if (!d.fromDate || end === undefined) return false;
+  // The day starts at midnight in Italy, where the games are played (not at midnight UTC)
+  const [y, m, day] = d.fromDate.split('-').map(Number);
+  const start = y && m && day ? romeMidnight(y, m, day) : Date.parse(d.fromDate);
+  return end < start;
 }
 
 // Who actually played a game of a place: the standings give every game of a place to who holds it
