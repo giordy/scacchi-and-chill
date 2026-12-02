@@ -82,7 +82,7 @@ describe('admin layout', () => {
     const html = renderToStaticMarkup(
       <SettingsTab config={config} settings={settings} setSettings={noop as any} history={[]} setHistory={noop as any} seasons={[]} organizer={organizer} flash={noop} onUpdateTournamentMeta={noop} onUpdatePlayers={noop} onUpdateSchedule={noop} />
     );
-    expect(summaries(html)).toEqual(['Token Lichess', 'Avvisi all&#x27;organizzatore', 'Copia dei dati']);
+    expect(summaries(html)).toEqual(['Token Lichess', 'Avvisi all&#x27;organizzatore', 'Avvisi delle mosse', 'Copia dei dati']);
     // the organizer's notices: off, and a browser without notifications here
     expect(html).toMatch(/<input id="overdue-games" type="checkbox"\/>/);
     expect(html).not.toContain('Giorni dall');

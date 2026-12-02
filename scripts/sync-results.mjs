@@ -148,6 +148,26 @@ async function listDocs(base, token, collectionId) {
   return (await res.json()).filter((r) => r.document).map((r) => ({ docId: r.document.name.split('/').pop(), ...fields(r.document.fields) }));
 }
 
+// How many browsers are subscribed to the notifications of the moves: a count query, one read
+// whatever their number. Only the number: the subscriptions are anonymous, and the site never reads them
+async function countDocs(base, token, collectionId) {
+  const res = await fetch(`${base}:runAggregationQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId }] }, aggregations: [{ alias: 'n', count: {} }] } }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`Conteggio di ${collectionId}: HTTP ${res.status}`);
+  return aggregateCount(await res.json());
+}
+
+// The number in the answer of a count query ([{ result: { aggregateFields: { n: { integerValue: '7' } } } }])
+export function aggregateCount(answer) {
+  const n = Number((Array.isArray(answer) ? answer : []).find((r) => r?.result)?.result?.aggregateFields?.n?.integerValue);
+  if (!Number.isInteger(n) || n < 0) throw new Error('Conteggio: risposta inattesa');
+  return n;
+}
+
 async function setDoc(base, token, docPath, data) {
   const res = await fetch(`${base}/${docPath}`, {
     method: 'PATCH',
@@ -284,7 +304,17 @@ async function main() {
   // (private/syncStatus, src/lib/syncHealth.ts): a sync that stops is seen, not only guessed
   try {
     const games = await run(base, token);
-    await patchFields(base, token, 'private/syncStatus', { at: new Date().toISOString() });
+    // With the notifications on, how many devices get them (Impostazioni → Avvisi delle mosse): a count
+    // that fails does not stop the run, the last one stays. Not in the log: the repository is public
+    let pushDevices;
+    if (process.env.VAPID_PRIVATE_KEY?.trim()) {
+      try {
+        pushDevices = await countDocs(base, token, 'pushSubscriptions');
+      } catch (e) {
+        console.warn(`Dispositivi iscritti non contati: ${e.message}`);
+      }
+    }
+    await patchFields(base, token, 'private/syncStatus', { at: new Date().toISOString(), ...(pushDevices !== undefined ? { pushDevices, pushDevicesAt: new Date().toISOString() } : {}) });
     // The analysis job of the workflow (scripts/analyse-games.mjs) runs only when a game waits for it
     const waiting = games.filter((g) => needsAnalysis(g, gameIdOf)).length;
     if (waiting > 0) console.log(`Partite da analizzare: ${waiting}.`);

@@ -5,11 +5,13 @@ import { CollapsibleSection } from '../components/CollapsibleSection';
 import { TokenSection } from './settings/TokenSection';
 import { BackupSection } from './settings/BackupSection';
 import { AlertsSection } from './settings/AlertsSection';
+import { PushDevicesSection } from './settings/PushDevicesSection';
 import type { TokenCheck } from '../lib/tokenCheck';
 
 type Flash = (kind: 'ok' | 'err', text: string, items?: string[]) => void;
 
-// Set-and-forget settings: the Lichess token, the organizer's notices and the copy of the data. The texts of the WhatsApp
+// Set-and-forget settings: the Lichess token, the organizer's notices, how many get the notifications of
+// the moves and the copy of the data. The texts of the WhatsApp
 // messages are in WhatsAppTab, the season in SeasonsTab, the players in PlayersTab.
 export function SettingsTab({
   config,
@@ -46,6 +48,10 @@ export function SettingsTab({
 
       <CollapsibleSection title="Avvisi all'organizzatore" id="avvisi">
         <AlertsSection meta={config.tournament} onUpdateTournamentMeta={onUpdateTournamentMeta} />
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Avvisi delle mosse" id="avvisi-mosse">
+        <PushDevicesSection />
       </CollapsibleSection>
 
       <CollapsibleSection title="Copia dei dati" id="copia-dati">
