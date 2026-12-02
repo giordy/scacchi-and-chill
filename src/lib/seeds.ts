@@ -1,7 +1,8 @@
 // Seeds: where a player starts in the Elo del torneo in their first season, from Lichess.
 //
-// An esordiente starts from their Lichess rating, so that they are in the race for the Trofeo
-// Pillsbury from their first game (see lib/tournamentElo.ts). The rating is taken:
+// A newcomer starts from their Lichess rating, so that their objective for the Trofeo Pillsbury is
+// their own from their first game (see lib/tournamentElo.ts); without one they are an esordiente,
+// with the strongest regular's (newcomerRating). The rating is taken:
 // - 30 days before their first game of the season, from their Lichess rating history: losing on
 //   purpose online just before the season would have to be planned a month ahead;
 // - of the first kind that is reliable, in this order: correspondence, classical, rapid, blitz

@@ -242,6 +242,42 @@ describe('the pronostico of an esordiente', () => {
     expect(newcomerRating(rep.seasons[0])).toBeUndefined();
     expect(seasonForecast('anna', rep.seasons[0], games, [])).toBeNull();
   });
+
+  it('is not moved by a seed above the strongest regular: a guess from Lichess, fixed later', () => {
+    const anna = season.start.get('anna')!;
+    const seeded = currentSeason(computeElo([
+      { key: 's1', players: ['anna', 'bruno', 'carla'], games: [g('anna', 'bruno', '1-0', 1), g('anna', 'carla', '1-0', 2), g('bruno', 'carla', '½-½', 3)] },
+      { key: CURRENT, players: ['anna', 'bruno', 'carla', 'nuovo', 'forte'], seeds: { forte: anna + 150 }, games: [] },
+    ]));
+    expect(seeded.start.get('forte')).toBe(anna + 150);
+    expect(newcomerRating(seeded)).toBe(anna);
+  });
+
+  it('falls back to the highest seed when no one played a season before', () => {
+    const fresh = currentSeason(computeElo([
+      { key: 's1', players: ['anna', 'bruno'], games: [g('anna', 'bruno', '1-0', 1)] },
+      { key: CURRENT, players: ['carla', 'dario', 'nuovo'], seeds: { carla: 1600, dario: 1700 }, games: [] },
+    ]));
+    expect(newcomerRating(fresh)).toBe(1700);
+  });
+
+  it('is the next strongest when the strongest leaves the season with the games annulled', () => {
+    // An annulled withdrawal takes the player out of the list and drops the games
+    const without = currentSeason(computeElo([
+      { key: 's1', players: ['anna', 'bruno', 'carla'], games: [g('anna', 'bruno', '1-0', 1), g('anna', 'carla', '1-0', 2), g('bruno', 'carla', '½-½', 3)] },
+      { key: CURRENT, players: ['bruno', 'carla', 'nuovo'], games: [] },
+    ]));
+    expect(newcomerRating(without)).toBe(Math.max(without.start.get('bruno')!, without.start.get('carla')!));
+  });
+
+  it('has no games, and no expected points, when the esordiente played only esordienti', () => {
+    const f = seasonForecast('altro', season, [g('nuovo', 'altro', '1-0', 12)], [g('nuovo', 'altro', '1-0', 12)])!;
+    expect(f).toMatchObject({ games: 0, played: 0, expected: 0, points: 0, spread: 0, newcomer: true });
+  });
+
+  it('reads the handle without case', () => {
+    expect(seasonForecast('Nuovo', season, games, games)).toEqual(seasonForecast('nuovo', season, games, games));
+  });
 });
 
 describe('substitutes', () => {

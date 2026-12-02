@@ -47,6 +47,11 @@ describe('the Pillsbury line of «La stagione in breve»', () => {
     expect(pillsburyLine(race[2], race)).toBe('obiettivo 5½, fatti 4 (1½ in meno): 3° su 3 nella corsa.');
     expect(pillsburyLine(entry('dario', 5, 4.9, 1, 2), race)).toContain('(in linea)');
   });
+
+  it("says when the objective was an esordiente's, the strongest player's", () => {
+    const nuovo = { ...entry('nuovo', 6, 8.4, 1.3, 3), newcomer: true as const };
+    expect(pillsburyLine(nuovo, race)).toBe('obiettivo 8½ (da esordiente, quello del più forte), fatti 6 (2½ in meno): 3° su 3 nella corsa.');
+  });
 });
 
 describe('the Elo of a season, game after game', () => {

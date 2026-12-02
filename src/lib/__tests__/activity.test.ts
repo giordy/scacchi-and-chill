@@ -317,6 +317,37 @@ describe('objectives and the Trofeo Pillsbury', () => {
     expect(events[1].kind).toBe('end');
   });
 
+  describe('for an esordiente', () => {
+    // Nuovo is new and has no seed: his objective is Anna's, the strongest. He beats Bruno and Anna
+    const five = [...four, { handle: 'nuovo', name: 'nuovo' }];
+    const extra: HistoryGame[] = [
+      { round: '4', white: 'nuovo', black: 'bruno', url: 'https://lichess.org/n0000000', createdAt: T0 + 6 * DAY },
+      { round: '5', white: 'anna', black: 'nuovo', url: 'https://lichess.org/n0000001', createdAt: T0 + 7 * DAY },
+    ];
+    const all = [...games, ...extra];
+    const states = {
+      ...st(6),
+      n0000000: { id: 'n0000000', status: 'resign', winner: 'white' as const, lastMoveAt: T0 + 8 * DAY },
+      n0000001: { id: 'n0000001', status: 'resign', winner: 'black' as const, lastMoveAt: T0 + 9 * DAY },
+    };
+    const sched = [...schedule, { round: '4', white: 'nuovo', black: 'bruno' }, { round: '5', white: 'anna', black: 'nuovo' }];
+    const events = (withdrawals?: never) => {
+      const elo = tournamentElo([first], five.map((p) => p.handle), all, states);
+      return currentSeasonActivity({ season: 'Stagione 2', players: five, history: all, gameStates: states, schedule: sched, archives: [first], elo, withdrawals });
+    };
+
+    it('tells when they reach the strongest player\'s objective', () => {
+      const mine = events().filter((e) => e.kind === 'objective' && sentence(e).startsWith('@nuovo'));
+      expect(mine).toHaveLength(1);
+      expect((mine[0].at - T0) / DAY).toBe(9); // the second win: Anna's objective is high
+    });
+
+    it('tells nothing of a substitute who came late, out of the race', () => {
+      const late = [{ handle: 'dario', name: 'dario', mode: 'replaced', replacedBy: { handle: 'nuovo', name: 'nuovo' }, late: true, fromRound: '4', played: 3, total: 5, at: '2026-11-05' }];
+      expect(events(late as never).some((e) => e.kind === 'objective' && sentence(e).startsWith('@nuovo'))).toBe(false);
+    });
+  });
+
   it('has no objectives in a first season, nor without the Elo del torneo', () => {
     const elo = tournamentElo([], four.map((p) => p.handle), games, st(6));
     expect(currentSeasonActivity({ season: 'S', players: four, history: games, gameStates: st(6), schedule, elo }).some((e) => e.kind === 'objective')).toBe(false);

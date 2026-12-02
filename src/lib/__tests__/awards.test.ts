@@ -222,12 +222,12 @@ describe('Trofeo Pillsbury', () => {
     s: { id, status: 'resign', winner, lastMoveAt: end },
   });
 
-  it('goes to who beat their objective by most, esordienti and the games against them left out', async () => {
+  it('goes to who beat their objective by most, the games against an esordiente counted for him alone', async () => {
     const { computeSeasonAwards } = await import('../awards');
     const games = [
       game('aaaaaaaa', 'carla', 'anna', 'white', 10), // Carla, behind, beats Anna
       game('bbbbbbbb', 'bruno', 'anna', 'white', 11),
-      game('cccccccc', 'dario', 'anna', 'white', 12), // Dario is new: wins, but is an esordiente
+      game('cccccccc', 'dario', 'anna', 'white', 12), // Dario is new, an esordiente: Anna's objective, the strongest's
       game('dddddddd', 'dario', 'carla', 'white', 13),
     ];
     const history = games.map((g) => g.h);
@@ -235,8 +235,30 @@ describe('Trofeo Pillsbury', () => {
     const award = computeSeasonAwards(players, history, states, [past]).find((a) => a.id === 'pillsbury');
     expect(award).toMatchObject({ title: 'Trofeo Pillsbury', emoji: '🏅', winners: [{ handle: 'carla', name: 'Carla' }] });
     expect(award!.detail).toBe('1 punto su 1 partita, obiettivo 0'); // her one game counted: the win over Anna
+    // Dario beat Anna and Carla, as the strongest would be expected to, near enough: not enough
+    const { finalPillsburyRace } = await import('../pillsbury');
+    const race = finalPillsburyRace(players, history, states, [past]);
+    expect(race.rows.map((r) => r.handle)).toContain('dario');
+    expect(race.rows[0].handle).toBe('carla');
     // With no archived season everyone is an esordiente: no award yet
     expect(computeSeasonAwards(players, history, states).some((a) => a.id === 'pillsbury')).toBe(false);
+  });
+
+  it('goes to an esordiente who does better than the strongest player would', async () => {
+    const { computeSeasonAwards } = await import('../awards');
+    // Dario, new, beats everyone; Anna, the strongest, loses to Bruno too
+    const games = [
+      game('aaaaaaaa', 'dario', 'anna', 'white', 10),
+      game('bbbbbbbb', 'bruno', 'dario', 'black', 11),
+      game('cccccccc', 'dario', 'carla', 'white', 12),
+      game('dddddddd', 'elena', 'dario', 'black', 13),
+      game('eeeeeeee', 'carla', 'elena', 'white', 14),
+    ];
+    const history = games.map((g) => g.h);
+    const states = Object.fromEntries(games.map((g) => [g.s.id, g.s]));
+    const award = computeSeasonAwards(players, history, states, [past]).find((a) => a.id === 'pillsbury');
+    expect(award?.winners).toEqual([{ handle: 'dario', name: 'Dario' }]);
+    expect(award!.detail).toMatch(/^4 punti su 4 partite, obiettivo /);
   });
 
   it('goes to nobody when the best is only in line with their objective (= in the table, not ▲)', async () => {

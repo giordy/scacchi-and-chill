@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectiveReached, projectedPoints, shownGap, trendOf, PillsburyRace, pillsburyRace, pillsburyWinners, pillsburyWins, reigningPillsbury } from '../pillsbury';
+import { objectiveReached, outOfRace, projectedPoints, shownGap, trendOf, PillsburyRace, pillsburyRace, pillsburyStandings, pillsburyWinners, pillsburyWins, reigningPillsbury } from '../pillsbury';
 import { computeElo, currentSeason } from '../tournamentElo';
 import { parsePublicView, publicViewHref, tabOfView } from '../routes';
 import { SeasonArchive } from '../../types';
@@ -86,6 +86,47 @@ describe('an esordiente in the race for the trophy', () => {
     const r = race(['1-0', '0-1', '1-0', '0-1']);
     expect(r.rows[0].handle).toBe('dario');
     expect(pillsburyWinners(r).map((w) => w.handle)).toEqual(['dario']);
+  });
+
+  it('is out of the race once out of the season: withdrawn, or out for fair play', () => {
+    const withdrawn = pillsburyRace(players, report, history, history, {}, [{ handle: 'dario', name: 'dario', mode: 'forfeit', played: 2, total: 4, at: '2026-11-01' }] as never);
+    expect(withdrawn.forecasts.dario).toBeUndefined();
+    expect(withdrawn.newcomers).not.toContain('dario');
+    // Lichess closed Dario's game against Anna for cheating, Anna the winner: Dario at fault
+    const cheat = { game0000: { id: 'game0000', status: 'cheat', winner: 'black' as const, lastMoveAt: 10 } };
+    expect(outOfRace(history, cheat, undefined, true)).toEqual(new Set(['dario']));
+    const banned = pillsburyRace(players, report, history, history, cheat, undefined, true);
+    expect(banned.forecasts.dario).toBeUndefined();
+    expect(banned.newcomers).not.toContain('dario');
+    // Before the rule applies he stays in, his game decided at the table not counted
+    expect(pillsburyRace(players, report, history, history, cheat).forecasts.dario).toMatchObject({ played: 0, newcomer: true });
+  });
+
+  it('reads the handles without case', () => {
+    const named = players.map((p) => (p.handle === 'dario' ? { handle: 'Dario', name: 'Dario' } : p));
+    const r = race(['1-0', '0-1', '1-0', '0-1']);
+    const states = Object.fromEntries(history.map((h, i) => [`game000${i}`, { id: `game000${i}`, status: 'resign', winner: (['white', 'black', 'white', 'black', 'white', 'black', 'white'] as const)[i] ?? 'white', lastMoveAt: 10 + i }]));
+    const upper = pillsburyRace(named, report, history, history, states as never);
+    expect(upper.newcomers).toEqual(['Dario']);
+    expect(upper.forecasts.Dario.newcomer).toBe(true);
+    expect(upper.suspended).toBe(false);
+    expect(r.newcomers).toEqual(['dario']);
+  });
+
+  it('keeps the esordienti out of the count for the minimum, even when they lead', () => {
+    // Elena does not play: Anna, Bruno and Carla are three, Dario apart
+    const three = players.filter((p) => p.handle !== 'elena');
+    const states = Object.fromEntries(history.slice(0, 3).map((h, i) => [`game000${i}`, { id: `game000${i}`, status: 'resign', winner: i === 1 ? 'black' : 'white', lastMoveAt: 10 + i }]));
+    const r = pillsburyRace(three, report, history.slice(0, 3), history.slice(0, 3), states as never);
+    expect(r.rows[0].handle).toBe('dario');
+    expect(r.suspended).toBe(true);
+    expect(pillsburyWinners(r)).toEqual([]);
+  });
+
+  it('marks the esordienti in the race kept by the archive', () => {
+    const final = pillsburyStandings(race(['1-0', '0-1', '1-0', '0-1']))!;
+    expect(final.find((e) => e.handle === 'dario')).toMatchObject({ newcomer: true, winner: true, place: 1 });
+    expect(final.filter((e) => e.newcomer).map((e) => e.handle)).toEqual(['dario']);
   });
 
   it('is below it doing as well as an average player', () => {

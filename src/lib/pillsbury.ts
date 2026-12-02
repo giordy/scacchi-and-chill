@@ -6,7 +6,7 @@
 // third of the time instead of a quarter, on simulated seasons. Named
 // after Harry Nelson Pillsbury, who in 1895, aged 22 and almost unknown, won Hastings ahead of
 // Lasker, Steinitz, Tarrasch and Chigorin. Esordienti are in the race with the most ambitious
-// objective, the strongest player's (see seasonForecast), and the games against them count for no one
+// objective, the strongest regular's (see seasonForecast), and the games against them count for no one
 // else's; who left the season is out, and so are the games won or lost at the table.
 import { EloSeed, HistoryGame, LichessExportGame, PillsburyEntry, Player, SeasonArchive, Withdrawal } from '../types';
 import { boardCalendar, currentSeason, decidedAtTable, eloSeasonFromCurrent, EloReport, Forecast, isNewcomer, pronosticoPoints, roundHalf, seasonForecast, tournamentElo } from './tournamentElo';
@@ -63,6 +63,22 @@ export interface PillsburyRow {
   trend: Trend;
 }
 
+// Who is out of the race (lower case), and has no objective: who left the season; a substitute who
+// came late, with few games and an objective to match, as the rules say; and, once the rule applies,
+// who had a game closed for cheating, out without a word as who left (the rules ask not to point at
+// anyone on the site). The same for the race and the objectives of the cronaca (lib/activity.ts)
+export function outOfRace(
+  history: HistoryGame[],
+  gameStates: Record<string, LichessExportGame>,
+  withdrawals?: Withdrawal[],
+  fairPlayBan?: boolean
+): Set<string> {
+  const left = new Set((withdrawals ?? []).filter((w) => w.mode !== 'replaced').map((w) => w.handle.toLowerCase()));
+  (withdrawals ?? []).forEach((w) => w.late && w.replacedBy && left.add(w.replacedBy.handle.toLowerCase()));
+  outForFairPlay(fairPlayBan, history, gameStates).forEach((h) => left.add(h));
+  return left;
+}
+
 // With fewer players in the race the award says too little: suspended. The esordienti do not count
 // for it: with the strongest player's objective they seldom make the race closer
 export const PILLSBURY_MIN_PLAYERS = 4;
@@ -90,11 +106,7 @@ export function pillsburyRace(
   const handles = players.map((p) => p.handle);
   const finished = eloSeasonFromCurrent(handles, history, gameStates).games;
   const board = boardCalendar(raceCalendar(calendar, gameStates), gameStates, handles);
-  const left = new Set((withdrawals ?? []).filter((w) => w.mode !== 'replaced').map((w) => w.handle.toLowerCase()));
-  // A substitute who came late has few games and an objective to match: out of the race, as the rules say
-  (withdrawals ?? []).forEach((w) => w.late && w.replacedBy && left.add(w.replacedBy.handle.toLowerCase()));
-  // Out without a word, as who left: the rules ask not to point at anyone on the site
-  outForFairPlay(fairPlayBan, history, gameStates).forEach((h) => left.add(h));
+  const left = outOfRace(history, gameStates, withdrawals, fairPlayBan);
   const rows: PillsburyRow[] = [];
   const waiting: string[] = [];
   const counted: PillsburyRace['counted'] = {};
@@ -161,6 +173,7 @@ export function pillsburyStandings(race: PillsburyRace): PillsburyEntry[] | unde
     const f = r.forecast;
     const entry: PillsburyEntry = { handle: r.handle, points: f.points, played: f.played, objective: tidy(f.expectedSoFar), spread: tidy(f.spread), score: tidy(r.score), place };
     if (winners.has(r.handle)) entry.winner = true;
+    if (f.newcomer) entry.newcomer = true;
     return entry;
   });
 }

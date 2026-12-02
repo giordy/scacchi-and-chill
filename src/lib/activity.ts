@@ -17,7 +17,7 @@ import {
   roundHalf,
   seasonForecast,
 } from './tournamentElo';
-import { PILLSBURY_EMOJI, PILLSBURY_ID, pillsburyRace, pillsburyWinners, raceCalendar } from './pillsbury';
+import { outOfRace, PILLSBURY_EMOJI, PILLSBURY_ID, pillsburyRace, pillsburyWinners, raceCalendar } from './pillsbury';
 import { upsetFrom, upsetOf } from './upset';
 import { masterSurname, openingFamily, playsFamily, scudettoTitle } from './masterOpening';
 import { HOW_DRAW, HOW_WIN, extractGameId } from './utils';
@@ -505,7 +505,7 @@ const morePoints = (n: number) => `+${pointsText(roundHalf(n))}`;
 // Pillsbury. An objective is reached when the points on the games that count for it (not those at
 // the table, nor those against an esordiente) come to it: a moment for everyone, strong or not,
 // since it is measured on what was expected of each. An esordiente's is the strongest player's
-// (see seasonForecast); who left has none.
+// (see seasonForecast); who is out of the race (outOfRace) has none.
 // The trophy is told with the end of the season, as the awards give it (lib/awards.ts).
 function objectiveEvents(input: CurrentSeasonInput, elo: EloReport, calendar: HistoryGame[], seasonEnd: number | undefined): ActivityEvent[] {
   const events: ActivityEvent[] = [];
@@ -516,9 +516,9 @@ function objectiveEvents(input: CurrentSeasonInput, elo: EloReport, calendar: Hi
   const finished = [...eloSeasonFromCurrent(handles, history, gameStates).games]
     .filter((g) => typeof g.end === 'number')
     .sort((a, b) => a.end! - b.end!);
-  const left = new Set((input.withdrawals ?? []).filter((w) => w.mode !== 'replaced').map((w) => lower(w.handle)));
-  // Who can win no trophy has no objective (the Trofeo Pillsbury's)
-  outForFairPlay(input.fairPlayBan, history, gameStates).forEach((h) => left.add(h));
+  // Who is out of the race has no objective (the Trofeo Pillsbury's): who left, a late substitute,
+  // who can win no trophy
+  const left = outOfRace(history, gameStates, input.withdrawals, input.fairPlayBan);
   players.forEach((p) => {
     const me = lower(p.handle);
     if (left.has(me)) return;

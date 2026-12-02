@@ -401,6 +401,7 @@ export interface PillsburyEntry {
   score: number; // (points - objective) / spread: the order of the race
   place: number; // shared on a tie
   winner?: true;
+  newcomer?: true; // an esordiente: the objective was the strongest regular's (Forecast.newcomer)
 }
 
 // A player who left an archived season: shown as a note under its table, and as "al posto di"

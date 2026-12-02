@@ -13,12 +13,14 @@ const pts = (n: number) => `${halves(n)} ${n === 1 ? 'punto' : 'punti'}`;
 const OUTCOME = ['persa', 'patta', 'vinta'];
 
 // How the race for the Trofeo Pillsbury went for the player, in a few words: the objective, the
-// points and the place. How the race is ordered is told under its table (components/PillsburyRace)
+// points and the place. How the race is ordered is told under its table (components/PillsburyRace).
+// An esordiente's objective was not their own: said, or a big gap would read as a bad season
 export function pillsburyLine(mine: PillsburyEntry, race: PillsburyEntry[]): string {
   const objective = Math.round(mine.objective * 2) / 2;
   const gap = mine.points - objective;
   const gapText = gap > 0 ? `${halves(gap)} in più` : gap < 0 ? `${halves(-gap)} in meno` : "in linea";
-  return `obiettivo ${halves(objective)}, fatti ${halves(mine.points)} (${gapText}): ${mine.place}° su ${race.length} nella corsa.`;
+  const whose = mine.newcomer ? " (da esordiente, quello del più forte)" : "";
+  return `obiettivo ${halves(objective)}${whose}, fatti ${halves(mine.points)} (${gapText}): ${mine.place}° su ${race.length} nella corsa.`;
 }
 
 // Player page, at the end of a season: «La stagione in breve», one line per figure that says something

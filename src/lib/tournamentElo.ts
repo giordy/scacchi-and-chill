@@ -429,7 +429,7 @@ export const isNewcomer = (season: EloSeason, handle: string) => season.newcomer
 // its start, against every opponent of the calendar (games still to play included); and so far,
 // on the games already finished. Games against an esordiente are left out: their 1500 says nothing
 // of their level. An esordiente's own is the most ambitious one: as if they had the highest rating
-// of the season at its start (newcomerRating), taken as sure. A wrong guess of their level can then
+// of the regulars at the start of the season (newcomerRating), taken as sure. A wrong guess of their level can then
 // only be against them, never a gift: they beat it only by doing better than the strongest would.
 // Shown to the half point (pronosticoPoints).
 // The Trofeo Pillsbury goes to who beats it by most (points - expectedSoFar), measured against
@@ -444,14 +444,19 @@ export interface Forecast {
   // games (e(1-e) each) and how sure the ratings it comes from are (EloSeason.sigma), the player's
   // and each opponent's. Wider for who is in their first season, whose seed is less sure
   spread: number;
-  newcomer?: boolean; // an esordiente's: from the strongest player's rating (newcomerRating)
+  newcomer?: boolean; // an esordiente's: from the strongest regular's rating (newcomerRating)
 }
 
 // The rating an esordiente's objective is computed from: the highest at the start of the season of
-// those whose level is known (seeded newcomers included). None in the first season: all esordienti
+// the regulars, whose level is known from the seasons they played. Not a seed: a guess from Lichess,
+// fixed only after the newcomer's first game, that would move the objective during the season (only
+// when there is no regular, the highest seed). None in the first season: all esordienti
 export function newcomerRating(season: EloSeason): number | undefined {
-  const known = [...season.start].filter(([h]) => !season.newcomers.has(h)).map(([, r]) => r);
-  return known.length > 0 ? Math.max(...known) : undefined;
+  const highest = (keep: (h: string) => boolean) => {
+    const ratings = [...season.start].filter(([h]) => keep(h)).map(([, r]) => r);
+    return ratings.length > 0 ? Math.max(...ratings) : undefined;
+  };
+  return highest((h) => !season.firstSeason.has(h)) ?? highest((h) => !season.newcomers.has(h));
 }
 
 export function seasonForecast(

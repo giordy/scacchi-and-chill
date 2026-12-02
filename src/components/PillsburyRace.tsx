@@ -13,7 +13,7 @@ const TREND_LABEL: Record<TrendKind, string> = { up: "sopra l'obiettivo", same: 
 
 // What an esordiente's objective is, next to their name in the table
 const NEWCOMER_GOAL =
-  "Senza un Elo affidabile, il suo obiettivo è il più ambizioso: i punti che farebbe il giocatore più forte, con le stesse partite.";
+  "Senza un Elo affidabile, il suo obiettivo è il più ambizioso: i punti che farebbe, con le stesse partite, il più forte tra chi ha già giocato una stagione.";
 
 // 1.5 -> "1½", 0.5 -> "½"
 const halves = (n: number) => String(n).replace('.5', '½').replace(/^0½/, '½');
@@ -186,7 +186,7 @@ export function PillsburyRace({
       <details className="pillsbury-about">
         <summary>Come funziona</summary>
         <p className="note note-top-xs">
-          L'obiettivo è fisso per la stagione e lo trovate anche nel vostro profilo. La graduatoria pesa lo scarto con quanto è sicuro l'obiettivo: chi ha un Elo ancora incerto, come chi gioca la prima stagione, deve superarlo di più, perché una parte dello scarto può venire dall'Elo e non dalla sua stagione. Chi è esordiente, senza un Elo affidabile, ha l'obiettivo più ambizioso, quello del giocatore più forte: così una stima sbagliata non gli regala niente. Le partite contro gli esordienti e quelle decise a tavolino non contano per l'obiettivo.
+          L'obiettivo è fisso per la stagione e lo trovate anche nel vostro profilo. La graduatoria pesa lo scarto con quanto è sicuro l'obiettivo: chi ha un Elo ancora incerto, come chi gioca la prima stagione, deve superarlo di più, perché una parte dello scarto può venire dall'Elo e non dalla sua stagione. Chi è esordiente, senza un Elo affidabile, ha l'obiettivo più ambizioso, quello del più forte tra chi ha già giocato una stagione: così una stima sbagliata non gli regala niente. Le partite contro gli esordienti e quelle decise a tavolino non contano per l'obiettivo.
         </p>
         <p className="note note-top-xs">
           <strong>Perché Pillsbury.</strong> {PILLSBURY_ORIGIN}
