@@ -86,6 +86,7 @@ describe('fairPlayReportHtml', () => {
     expect(html).toContain('Nella fascia di chi usa un motore');
     expect(html).toContain('Scacchi &amp; Chill · Stagione 2');
     expect(html).toContain('65–74%');
+    expect(html).toContain('<strong>Non ovvie</strong>');
   });
 
   it("names the opponents of the player's games, never another player's numbers", () => {

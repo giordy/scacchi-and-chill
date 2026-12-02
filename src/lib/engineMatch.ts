@@ -48,12 +48,13 @@ export interface PlyRecord {
   inPlay: boolean; // the mover's chances were neither won nor lost (18-82%)
   forced: boolean; // the only legal move
   choice: boolean; // at least two good moves (the second within 5 points of chances of the first)
+  nonObvious: boolean; // a quick search preferred another move: finding the engine's took seeing further
   cpLoss: number; // centipawns lost (capped)
   loss: number; // winning chances lost, in points (0-100)
 }
 
 // A token: "san/best/flags/cpLoss/loss", flags among t (first choice), 3 (top three), p (in play),
-// f (forced), c (a real choice); "san////" for a position the engine gave no line for
+// f (forced), c (a real choice), o (not obvious: a quick search preferred another move); "san////" for a position the engine gave no line for
 export function decodeMoves(m: string): PlyRecord[] {
   if (!m) return [];
   return m.split(' ').map((token, i) => {
@@ -71,6 +72,7 @@ export function decodeMoves(m: string): PlyRecord[] {
       inPlay: flags.includes('p'),
       forced: flags.includes('f'),
       choice: flags.includes('c'),
+      nonObvious: flags.includes('o'),
       cpLoss: Number(cp) || 0,
       loss: Number(loss) || 0,
     };
@@ -85,6 +87,8 @@ export interface MatchSummary {
   top1: number; // of those, the engine's first choice
   choices: number; // of those, the real choices
   choiceTop1: number; // ... where the engine's first choice was played
+  nonObvious: number; // of those, the positions that were not obvious
+  nonObviousTop1: number; // ... where the engine's first choice was played
   cpLoss: number; // average centipawn loss (NaN without positions)
   mistakes: number;
   opening: number; // positions in play before fromMove, not forced
@@ -102,6 +106,8 @@ export function summarize(moves: PlyRecord[], fromMove: number): MatchSummary {
     top1: counted.filter((m) => m.top1).length,
     choices: choices.length,
     choiceTop1: choices.filter((m) => m.top1).length,
+    nonObvious: counted.filter((m) => m.nonObvious).length,
+    nonObviousTop1: counted.filter((m) => m.nonObvious && m.top1).length,
     cpLoss: counted.length ? counted.reduce((s, m) => s + m.cpLoss, 0) / counted.length : NaN,
     mistakes: counted.filter((m) => m.loss >= MISTAKE).length,
     opening: opening.length,
@@ -190,6 +196,8 @@ export function pooled(rows: PlayerRow[]): MatchSummary {
     top1: sum('top1'),
     choices: sum('choices'),
     choiceTop1: sum('choiceTop1'),
+    nonObvious: sum('nonObvious'),
+    nonObviousTop1: sum('nonObviousTop1'),
     cpLoss: positions ? s.reduce((t, x) => t + (x.positions ? x.cpLoss * x.positions : 0), 0) / positions : NaN,
     mistakes: sum('mistakes'),
     opening: sum('opening'),

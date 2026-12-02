@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeMoves, EngineMatchGame, filterGames, gamesOf, parseSeasonGames, playerRows, pooled, resultFor, summarize, wilson } from '../engineMatch';
 // @ts-expect-error a Node script without types
-import { bandOf, encodeMoves, FROM_MOVE, isAnalysable, movesOf, namesOf, tournamentGames } from '../../../scripts/fair-play.mjs';
+import { bandOf, encodeMoves, FROM_MOVE, isAnalysable, markNonObvious, movesOf, namesOf, tournamentGames } from '../../../scripts/fair-play.mjs';
 
 // A move record as scripts/fair-play.mjs makes it, in play and not forced unless said
 const rec = (ply: number, o: Record<string, unknown> = {}) => ({
@@ -32,7 +32,7 @@ describe('encodeMoves and decodeMoves', () => {
       rec(2, { san: 'e5', best: 'c5', top1: false, top3: false, inPlay: false, cpLoss: 35.6, loss: 4.4 }),
       rec(3, { san: 'Qh5', forced: true }),
       { ply: 4, moveNumber: 2, san: 'Nc6' }, // no engine line
-      rec(5, { san: 'exd8=Q+', best: 'exd8=Q+', top1: true }),
+      rec(5, { san: 'exd8=Q+', best: 'exd8=Q+', top1: true, nonObvious: true }),
     ];
     const back = decodeMoves(encodeMoves(records));
     expect(back.map((m) => m.san)).toEqual(['e4', 'e5', 'Qh5', 'Nc6', 'exd8=Q+']);
@@ -40,7 +40,8 @@ describe('encodeMoves and decodeMoves', () => {
     expect(back[1]).toMatchObject({ color: 'black', best: 'c5', top1: false, top3: false, inPlay: false, cpLoss: 36, loss: 4 });
     expect(back[2].forced).toBe(true);
     expect(back[3]).toMatchObject({ analysed: false, best: undefined, top1: false });
-    expect(back[4]).toMatchObject({ ply: 5, moveNumber: 3, best: 'exd8=Q+', top1: true });
+    expect(back[4]).toMatchObject({ ply: 5, moveNumber: 3, best: 'exd8=Q+', top1: true, nonObvious: true });
+    expect(back[0].nonObvious).toBe(false);
   });
 
   it('read nothing from an empty game', () => {
@@ -110,6 +111,22 @@ describe('isAnalysable', () => {
   });
 });
 
+describe('markNonObvious', () => {
+  it('marks the moves that count where the quick search preferred another move', () => {
+    const late = (ply: number, o: Record<string, unknown>) => ({ ...rec(ply), moveNumber: FROM_MOVE + ply, ...o });
+    const records = markNonObvious(
+      [
+        late(1, { bestUci: 'e2e4' }), // quick search agrees: obvious
+        late(2, { bestUci: 'e7e5' }), // quick search prefers d7d5: not obvious
+        late(3, { bestUci: 'g1f3', inPlay: false }), // does not count
+        late(4, { bestUci: 'b8c6' }), // no quick search
+      ],
+      { 50000: { 1: 'e2e4', 2: 'd7d5', 3: 'f1c4' } }
+    );
+    expect(records.map((r: { nonObvious?: boolean }) => r.nonObvious)).toEqual([false, true, undefined, undefined]);
+  });
+});
+
 describe('tournamentGames and namesOf', () => {
   const data = {
     tournament: { season: 'Stagione 2', players: [{ handle: 'Anna', name: 'Anna' }] },
@@ -145,13 +162,13 @@ describe('summarize', () => {
     const moves = decodeMoves(
       encodeMoves([
         { ...rec(1), moveNumber: 3, top1: true },
-        { ...rec(2), moveNumber: 12, top1: true, choice: true, cpLoss: 0, loss: 0 },
-        { ...rec(3), moveNumber: 13, top1: false, choice: true, cpLoss: 40, loss: 12 },
+        { ...rec(2), moveNumber: 12, top1: true, choice: true, nonObvious: true, cpLoss: 0, loss: 0 },
+        { ...rec(3), moveNumber: 13, top1: false, choice: true, nonObvious: true, cpLoss: 40, loss: 12 },
         { ...rec(4), moveNumber: 14, top1: true, inPlay: false },
         { ...rec(5), moveNumber: 15, top1: true, forced: true },
       ])
     ).map((m, i) => ({ ...m, moveNumber: [3, 12, 13, 14, 15][i] }));
-    expect(summarize(moves, 11)).toEqual({ positions: 2, top1: 1, choices: 2, choiceTop1: 1, cpLoss: 20, mistakes: 1, opening: 1, openingTop1: 1 });
+    expect(summarize(moves, 11)).toEqual({ positions: 2, top1: 1, choices: 2, choiceTop1: 1, nonObvious: 2, nonObviousTop1: 1, cpLoss: 20, mistakes: 1, opening: 1, openingTop1: 1 });
   });
 
   it('gives no average without positions', () => {

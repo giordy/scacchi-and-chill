@@ -41,6 +41,9 @@ export const CHOICE_GAP = 5;
 const MULTI_PV = 3;
 // The quicker searches that say what a player always following an engine would score against ours
 export const BAND_NODES = [50000, 300000];
+// A move is "not obvious" when a quick search (the first of these) prefers another one: finding the
+// reference move there takes seeing further
+const QUICK_NODES = BAND_NODES[0];
 // A Firestore document holds at most 1 MiB
 const MAX_DOC = 900000;
 
@@ -241,11 +244,13 @@ export function movesOf(moves, positions) {
 }
 
 // One token per move, decoded by src/lib/engineMatch.ts decodeMoves: "san/best/flags/cpLoss/loss"
+// (flags: t first choice, 3 top three, p in play, f forced, c real choice, o not obvious)
 export function encodeMoves(records) {
   return records
     .map((r) => {
       if (!r.analysed) return `${r.san}////`;
-      const flags = (r.top1 ? 't' : '') + (r.top3 ? '3' : '') + (r.inPlay ? 'p' : '') + (r.forced ? 'f' : '') + (r.choice ? 'c' : '');
+      const flags =
+        (r.top1 ? 't' : '') + (r.top3 ? '3' : '') + (r.inPlay ? 'p' : '') + (r.forced ? 'f' : '') + (r.choice ? 'c' : '') + (r.nonObvious ? 'o' : '');
       return `${r.san}/${r.best ?? ''}/${flags}/${Math.round(r.cpLoss)}/${Math.round(r.loss)}`;
     })
     .join(' ');
@@ -253,6 +258,16 @@ export function encodeMoves(records) {
 
 // The positions that count: in play, not forced, from FROM_MOVE on
 export const counts = (r) => r.analysed && r.inPlay && !r.forced && r.moveNumber >= FROM_MOVE;
+
+// Marks the moves that count whose position was not obvious: the quick search chose another move
+// than the reference one (a position without a quick search stays unmarked)
+export function markNonObvious(records, alt) {
+  for (const r of records) {
+    const quick = alt?.[QUICK_NODES]?.[r.ply];
+    if (counts(r) && quick && r.bestUci) r.nonObvious = quick !== r.bestUci;
+  }
+  return records;
+}
 
 // What a player always following each quicker search would score against the reference
 export function bandOf(entries) {
@@ -340,6 +355,9 @@ async function main() {
     await e.ask('isready', (l) => l === 'readyok');
     entry.alt = await quickSearches(e, entry.game, new Set(entry.records.filter(counts).map((r) => r.ply)));
   });
+
+  // The positions that count where the quick search prefers another move than the reference
+  for (const entry of entries) markNonObvious(entry.records, entry.alt);
 
   // A document per season, and the index
   const bySeason = new Map();

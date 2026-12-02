@@ -140,6 +140,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
               <th className="col-center" title="Posizioni ancora in equilibrio, non forzate, dalla mossa indicata in poi">Posizioni</th>
               <th className="col-center" title="La mossa giocata è la prima scelta di Stockfish; tra parentesi l'intervallo al 95%">Come il motore</th>
               <th className="col-center" title="Lo stesso, solo dove c'erano almeno due mosse buone">Scelte vere</th>
+              <th className="col-center" title="Posizioni in cui un'analisi rapida sceglie un'altra mossa: trovare quella del motore chiede di vedere più lontano. Poche posizioni: una o due mosse cambiano molto la percentuale">Non ovvie</th>
               <th className="col-center" title="Quanto peggiora la posizione a ogni mossa, in centesimi di pedone">Perdita media</th>
               <th className="col-center" title={`Mosse che perdono almeno ${MISTAKE} punti di possibilità`}>Errori</th>
               <th className="col-center" title={`Come il motore nelle prime ${fromMove - 1} mosse`}>Apertura</th>
@@ -178,7 +179,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
                 <td />
                 <td className="col-center">{range(index.band.map((b) => b.match))}</td>
                 <td className="col-center">{range(index.band.map((b) => b.choice))}</td>
-                <td colSpan={3} />
+                <td colSpan={4} />
               </tr>
             )}
           </tbody>
@@ -187,8 +188,10 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
       <p className="note note-sm">
         Contano le mosse dalla {fromMove}ª in poi, non forzate, nelle posizioni ancora in equilibrio (chi muove ha tra il 18% e l'82% di
         possibilità). «Scelte vere»: dove c'erano almeno due mosse buone, il dato che distingue di più. «Chi segue sempre un motore»: quanto
-        coinciderebbe chi gioca ogni mossa di un motore con un'analisi breve, anche lui lontano dal 100%. In grigio chi ha meno di {FEW_POSITIONS}{' '}
-        posizioni: percentuali poco affidabili. Tocca un nome per le sue partite.
+        coinciderebbe chi gioca ogni mossa di un motore con un'analisi breve, anche lui lontano dal 100%. «Non ovvie»: dove un'analisi rapida
+        sceglie un'altra mossa, e trovare quella del motore chiede di vedere più lontano; sono poche (circa una su quattro), quindi una o due
+        mosse cambiano molto il conto: guardale una per una nelle sue partite. In grigio chi ha meno di {FEW_POSITIONS} posizioni: percentuali
+        poco affidabili. Tocca un nome per le sue partite.
       </p>
 
       {player && (
@@ -210,6 +213,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
                   <th className="col-center">Posizioni</th>
                   <th className="col-center">Come il motore</th>
                   <th className="col-center">Scelte vere</th>
+                  <th className="col-center">Non ovvie</th>
                   <th className="col-center">Perdita media</th>
                   <th className="col-center">Errori</th>
                   <th className="col-center">Apertura</th>
@@ -230,6 +234,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
                     <td className="col-center">{g.summary.positions}</td>
                     <td className="col-center">{percent(g.summary.top1, g.summary.positions)}</td>
                     <td className="col-center">{g.summary.choices ? `${g.summary.choiceTop1} su ${g.summary.choices}` : '–'}</td>
+                    <td className="col-center">{g.summary.nonObvious ? `${g.summary.nonObviousTop1} su ${g.summary.nonObvious}` : '–'}</td>
                     <td className="col-center">{f0(g.summary.cpLoss)}</td>
                     <td className="col-center">{g.summary.mistakes}</td>
                     <td className="col-center">{percent(g.summary.openingTop1, g.summary.opening)}</td>
@@ -281,6 +286,7 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
                   const notes = [
                     m.top1 && '= motore',
                     m.choice && 'scelta vera',
+                    m.nonObvious && (m.top1 ? 'non ovvia, trovata' : 'non ovvia'),
                     m.loss >= MISTAKE && `perde ${f0(m.loss)} punti`,
                     m.forced && 'forzata',
                     m.analysed && !m.inPlay && 'partita già decisa',
@@ -301,7 +307,10 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
               </tbody>
             </table>
           </div>
-          <p className="note note-sm">In grigio le mosse che non contano (apertura, forzate, partita già decisa).</p>
+          <p className="note note-sm">
+            In grigio le mosse che non contano (apertura, forzate, partita già decisa). Quelle «non ovvie, trovate» sono le prime da guardare
+            sulla scacchiera, su Lichess: quanto erano difficili da vedere lo giudichi meglio tu di un numero.
+          </p>
         </>
       )}
     </>
@@ -321,6 +330,7 @@ function SummaryCells({ s }: { s: MatchSummary }) {
         {percent(s.choiceTop1, s.choices)}
         {s.choices > 0 && <span className="muted-sm"> su {s.choices}</span>}
       </td>
+      <td className="col-center">{s.nonObvious ? `${s.nonObviousTop1} su ${s.nonObvious}` : '–'}</td>
       <td className="col-center">{f0(s.cpLoss)}</td>
       <td className="col-center">{s.mistakes}</td>
       <td className="col-center">{percent(s.openingTop1, s.opening)}</td>

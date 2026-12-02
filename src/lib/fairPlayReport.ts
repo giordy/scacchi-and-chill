@@ -117,16 +117,16 @@ export function fairPlayReportHtml({ player, games, index, period, title }: Repo
   const mine = gamesOf(player, games, index.fromMove);
 
   const rows = [
-    `<tr class="hi"><td>${esc(name)}</td><td>${s.positions}</td><td>${per(s.top1, s.positions)} <small>[${f0(lo)}–${f0(hi)}]</small></td><td>${per(s.choiceTop1, s.choices)} <small>su ${s.choices}${s.choices ? `, [${f0(clo)}–${f0(chi)}]` : ''}</small></td><td>${f0(s.cpLoss)}</td></tr>`,
-    `<tr><td>Gli altri giocatori, insieme</td><td>${o.positions}</td><td>${per(o.top1, o.positions)}</td><td>${per(o.choiceTop1, o.choices)}</td><td>${f0(o.cpLoss)}</td></tr>`,
-    a.bestOther !== undefined ? `<tr><td>Il più alto tra gli altri</td><td></td><td></td><td>${f0(a.bestOther)}%</td><td></td></tr>` : '',
-    a.band ? `<tr><td>Chi segue sempre un motore<br><small>analisi breve</small></td><td></td><td>${span(a.band.match)}</td><td>${span(a.band.choice)}</td><td></td></tr>` : '',
+    `<tr class="hi"><td>${esc(name)}</td><td>${s.positions}</td><td>${per(s.top1, s.positions)} <small>[${f0(lo)}–${f0(hi)}]</small></td><td>${per(s.choiceTop1, s.choices)} <small>su ${s.choices}${s.choices ? `, [${f0(clo)}–${f0(chi)}]` : ''}</small></td><td>${s.nonObvious ? `${s.nonObviousTop1} su ${s.nonObvious}` : '–'}</td><td>${f0(s.cpLoss)}</td></tr>`,
+    `<tr><td>Gli altri giocatori, insieme</td><td>${o.positions}</td><td>${per(o.top1, o.positions)}</td><td>${per(o.choiceTop1, o.choices)}</td><td>${per(o.nonObviousTop1, o.nonObvious)}</td><td>${f0(o.cpLoss)}</td></tr>`,
+    a.bestOther !== undefined ? `<tr><td>Il più alto tra gli altri</td><td></td><td></td><td>${f0(a.bestOther)}%</td><td></td><td></td></tr>` : '',
+    a.band ? `<tr><td>Chi segue sempre un motore<br><small>analisi breve</small></td><td></td><td>${span(a.band.match)}</td><td>${span(a.band.choice)}</td><td></td><td></td></tr>` : '',
   ].join('');
 
   const gameRows = mine
     .map(
       (g) =>
-        `<tr><td>${day(g.game.at)}</td><td class="l">${esc(nameOf(g.opponent))}</td><td class="l">${g.color === 'white' ? 'bianco' : 'nero'}</td><td>${resultFor(g.game, g.color)}</td><td>${g.summary.positions}</td><td>${per(g.summary.top1, g.summary.positions)}</td><td>${g.summary.choices ? `${g.summary.choiceTop1} su ${g.summary.choices}` : '–'}</td><td>${f0(g.summary.cpLoss)}</td><td><a href="https://lichess.org/${esc(g.game.id)}">partita</a></td></tr>`
+        `<tr><td>${day(g.game.at)}</td><td class="l">${esc(nameOf(g.opponent))}</td><td class="l">${g.color === 'white' ? 'bianco' : 'nero'}</td><td>${resultFor(g.game, g.color)}</td><td>${g.summary.positions}</td><td>${per(g.summary.top1, g.summary.positions)}</td><td>${g.summary.choices ? `${g.summary.choiceTop1} su ${g.summary.choices}` : '–'}</td><td>${g.summary.nonObvious ? `${g.summary.nonObviousTop1} su ${g.summary.nonObvious}` : '–'}</td><td>${f0(g.summary.cpLoss)}</td><td><a href="https://lichess.org/${esc(g.game.id)}">partita</a></td></tr>`
     )
     .join('');
 
@@ -159,13 +159,14 @@ li{margin:5px 0}.note{color:#666;font-size:13px}button{font:inherit;padding:8px 
 
 <h2>I numeri</h2>
 <div class="scroll"><table>
-<tr><th></th><th>Posizioni</th><th>Come il motore</th><th>Scelte vere</th><th>Perdita media</th></tr>
+<tr><th></th><th>Posizioni</th><th>Come il motore</th><th>Scelte vere</th><th>Non ovvie</th><th>Perdita media</th></tr>
 ${rows}
 </table></div>
 <ul class="note">
 <li><strong>Posizioni</strong>: le mosse dalla ${index.fromMove}ª in poi (prima è apertura, che si studia e si ricorda), non forzate, in posizioni ancora in equilibrio (chi muove ha tra il 18% e l’82% di possibilità di vincere). Solo partite finite.</li>
 <li><strong>Come il motore</strong>: quante volte la mossa giocata è la prima scelta di ${esc(index.engine)} (${index.nodes.toLocaleString('it-IT')} nodi a posizione). Tra parentesi quadre l’intervallo al 95%.</li>
 <li><strong>Scelte vere</strong>: lo stesso, solo dove c’erano almeno due mosse buone. Lì trovare proprio la mossa del motore è difficile anche per un giocatore forte: è il dato che distingue di più.</li>
+<li><strong>Non ovvie</strong>: le posizioni in cui un’analisi rapida sceglie un’altra mossa, e trovare quella del motore chiede di vedere più lontano. Sono circa una su quattro, quindi poche: una o due mosse cambiano molto il conto. Il giudizio in alto non le usa; vale la pena guardarle una per una sulla scacchiera.</li>
 <li><strong>Chi segue sempre un motore</strong>: quanto coinciderebbe chi giocasse ogni mossa di un motore con un’analisi breve. Nemmeno lui arriva al 100%: motori diversi, o lo stesso con meno tempo, scelgono spesso mosse diverse quando ce ne sono più di buone.</li>
 <li><strong>Perdita media</strong>: quanto peggiora in media la posizione a ogni mossa, in centesimi di pedone.</li>
 <li>Gli altri giocatori sono contati insieme, senza nomi.</li>
@@ -174,7 +175,7 @@ ${rows}
 
 <h2>Partita per partita</h2>
 <div class="scroll"><table>
-<tr><th>Data</th><th class="l">Avversario</th><th class="l">Colore</th><th>Esito</th><th>Posizioni</th><th>Come il motore</th><th>Scelte vere</th><th>Perdita media</th><th></th></tr>
+<tr><th>Data</th><th class="l">Avversario</th><th class="l">Colore</th><th>Esito</th><th>Posizioni</th><th>Come il motore</th><th>Scelte vere</th><th>Non ovvie</th><th>Perdita media</th><th></th></tr>
 ${gameRows}
 </table></div>
 <p class="note">Molte partite hanno poche posizioni in equilibrio perché si sono decise presto: dicono poco.</p>
