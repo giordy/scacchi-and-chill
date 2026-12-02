@@ -5,10 +5,11 @@
 // in a first season). Counted in points alone, the trophy went to the two newcomers of a season a
 // third of the time instead of a quarter, on simulated seasons. Named
 // after Harry Nelson Pillsbury, who in 1895, aged 22 and almost unknown, won Hastings ahead of
-// Lasker, Steinitz, Tarrasch and Chigorin. Esordienti, and the games against them, are left out;
-// so is a player who left the season, and the games won or lost at the table.
+// Lasker, Steinitz, Tarrasch and Chigorin. Esordienti are in the race with the most ambitious
+// objective, the strongest player's (see seasonForecast), and the games against them count for no one
+// else's; who left the season is out, and so are the games won or lost at the table.
 import { EloSeed, HistoryGame, LichessExportGame, PillsburyEntry, Player, SeasonArchive, Withdrawal } from '../types';
-import { boardCalendar, currentSeason, decidedAtTable, eloSeasonFromCurrent, EloReport, Forecast, pronosticoPoints, roundHalf, seasonForecast, tournamentElo } from './tournamentElo';
+import { boardCalendar, currentSeason, decidedAtTable, eloSeasonFromCurrent, EloReport, Forecast, isNewcomer, pronosticoPoints, roundHalf, seasonForecast, tournamentElo } from './tournamentElo';
 import { isVoid, stateOf } from './games';
 import { outForFairPlay } from './fairPlay';
 
@@ -62,7 +63,8 @@ export interface PillsburyRow {
   trend: Trend;
 }
 
-// With fewer players in the race (esordienti are not) the award says too little: suspended
+// With fewer players in the race the award says too little: suspended. The esordienti do not count
+// for it: with the strongest player's objective they seldom make the race closer
 export const PILLSBURY_MIN_PLAYERS = 4;
 
 export interface PillsburyRace {
@@ -71,7 +73,7 @@ export interface PillsburyRace {
   waiting: string[]; // in the race, no game that counts yet
   counted: Record<string, { played: number; games: number }>; // games that count: played, in all
   forecasts: Record<string, Forecast>; // the objective of each player in the race
-  newcomers: string[]; // esordienti: out of the race this season
+  newcomers: string[]; // esordienti: in the race with the strongest player's objective (in rows or waiting)
 }
 
 // The race of the current season, in the order of the players list for the ties and the waiting
@@ -101,10 +103,8 @@ export function pillsburyRace(
   players.forEach((p) => {
     if (left.has(p.handle.toLowerCase())) return;
     const f = seasonForecast(p.handle, season, board, finished);
-    if (!f) {
-      newcomers.push(p.handle);
-      return;
-    }
+    if (isNewcomer(season, p.handle)) newcomers.push(p.handle);
+    if (!f) return;
     forecasts[p.handle] = f;
     counted[p.handle] = { played: f.played, games: f.games };
     if (f.played === 0) {
@@ -115,7 +115,8 @@ export function pillsburyRace(
     rows.push({ handle: p.handle, forecast: f, over, gap: shownGap(f), score: f.spread > 0 ? over / f.spread : 0, trend: trendOf(f) });
   });
   rows.sort((a, b) => b.score - a.score || b.over - a.over);
-  const suspended = rows.length + waiting.length < PILLSBURY_MIN_PLAYERS;
+  const known = [...rows.map((r) => r.handle), ...waiting].filter((h) => !newcomers.includes(h));
+  const suspended = known.length < PILLSBURY_MIN_PLAYERS;
   return { suspended, rows, waiting, newcomers, counted, forecasts };
 }
 

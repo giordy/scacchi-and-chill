@@ -427,8 +427,11 @@ export const isNewcomer = (season: EloSeason, handle: string) => season.newcomer
 
 // Pronostico: the points a player was expected to make in the season, from the Elo del torneo at
 // its start, against every opponent of the calendar (games still to play included); and so far,
-// on the games already finished. Games against an esordiente are left out, and an esordiente has
-// none: their 1500 says nothing of their level. Shown to the half point (pronosticoPoints).
+// on the games already finished. Games against an esordiente are left out: their 1500 says nothing
+// of their level. An esordiente's own is the most ambitious one: as if they had the highest rating
+// of the season at its start (newcomerRating), taken as sure. A wrong guess of their level can then
+// only be against them, never a gift: they beat it only by doing better than the strongest would.
+// Shown to the half point (pronosticoPoints).
 // The Trofeo Pillsbury goes to who beats it by most (points - expectedSoFar), measured against
 // spread: how much the gap could be by chance alone.
 export interface Forecast {
@@ -441,6 +444,14 @@ export interface Forecast {
   // games (e(1-e) each) and how sure the ratings it comes from are (EloSeason.sigma), the player's
   // and each opponent's. Wider for who is in their first season, whose seed is less sure
   spread: number;
+  newcomer?: boolean; // an esordiente's: from the strongest player's rating (newcomerRating)
+}
+
+// The rating an esordiente's objective is computed from: the highest at the start of the season of
+// those whose level is known (seeded newcomers included). None in the first season: all esordienti
+export function newcomerRating(season: EloSeason): number | undefined {
+  const known = [...season.start].filter(([h]) => !season.newcomers.has(h)).map(([, r]) => r);
+  return known.length > 0 ? Math.max(...known) : undefined;
 }
 
 export function seasonForecast(
@@ -450,8 +461,9 @@ export function seasonForecast(
   finished: EloGame[]
 ): Forecast | null {
   const me = lower(handle);
-  const mine = season.start.get(me);
-  if (mine === undefined || season.newcomers.has(me)) return null;
+  const newcomer = season.newcomers.has(me);
+  const mine = newcomer ? newcomerRating(season) : season.start.get(me);
+  if (mine === undefined || !season.start.has(me)) return null;
   const opponentOf = (g: { white: string; black: string }) => {
     const opp = lower(g.white) === me ? lower(g.black) : lower(g.black) === me ? lower(g.white) : null;
     return opp === null || season.newcomers.has(opp) ? null : opp;
@@ -483,12 +495,15 @@ export function seasonForecast(
     points += lower(g.white) === me ? s : 1 - s;
     played++;
   });
+  // An esordiente has no sigma: their objective is taken as sure
   const sigma = (h: string) => season.sigma.get(h) ?? 0;
   let variance = luck + (slope * sigma(me)) ** 2;
   slopeVs.forEach((x, opp) => {
     variance += (x * sigma(opp)) ** 2;
   });
-  return { expected, games, expectedSoFar, points, played, spread: Math.sqrt(variance) };
+  const f: Forecast = { expected, games, expectedSoFar, points, played, spread: Math.sqrt(variance) };
+  if (newcomer) f.newcomer = true;
+  return f;
 }
 
 // The pronostico as shown: rounded to the nearest half point, as the scores are

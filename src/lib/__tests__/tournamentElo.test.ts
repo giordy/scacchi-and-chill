@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeElo, CURRENT, currentSeason, ELO_START, eloSeasonFromArchive, eloSeasonFromCurrent, expectedScore, gameKey, isNewcomer, peakOf, PERF_VIRTUAL_DRAWS, ratingOf, SEED_SIGMA, seasonForecast, tournamentElo } from '../tournamentElo';
+import { computeElo, CURRENT, currentSeason, ELO_START, eloSeasonFromArchive, eloSeasonFromCurrent, expectedScore, gameKey, isNewcomer, newcomerRating, peakOf, PERF_VIRTUAL_DRAWS, ratingOf, SEED_SIGMA, seasonForecast, tournamentElo } from '../tournamentElo';
 import { HistoryGame, LichessExportGame, SeasonArchive } from '../../types';
 
 const g = (white: string, black: string, result: '1-0' | '0-1' | '½-½', end: number) => ({ white, black, result, end });
@@ -202,7 +202,45 @@ describe('pronostico', () => {
     expect(f.expected).toBeCloseTo(2 * vsBruno, 6);
     expect(f).toMatchObject({ played: 1, points: 0 });
     expect(f.expectedSoFar).toBeCloseTo(vsBruno, 6);
-    expect(seasonForecast('nuovo', season, calendar, [])).toBeNull(); // esordiente
+    // The esordiente's: as if they had the strongest player's rating, Anna's (1 point of 2 against her)
+    const nuovo = seasonForecast('nuovo', season, calendar, [])!;
+    expect(nuovo).toMatchObject({ games: 2, newcomer: true });
+    expect(nuovo.expected).toBeCloseTo(1, 6);
+    expect(f.newcomer).toBeUndefined();
+  });
+});
+
+describe('the pronostico of an esordiente', () => {
+  const rep = computeElo([
+    { key: 's1', players: ['anna', 'bruno', 'carla'], games: [g('anna', 'bruno', '1-0', 1), g('anna', 'carla', '1-0', 2), g('bruno', 'carla', '½-½', 3)] },
+    { key: CURRENT, players: ['anna', 'bruno', 'carla', 'nuovo', 'altro'], games: [] },
+  ]);
+  const season = currentSeason(rep);
+  const games = [g('nuovo', 'bruno', '1-0', 10), g('carla', 'nuovo', '½-½', 11), g('nuovo', 'altro', '1-0', 12)];
+
+  it('is that of the strongest player at the start of the season, on the games against the others', () => {
+    const top = newcomerRating(season)!;
+    expect(top).toBe(season.start.get('anna'));
+    expect(top).toBeGreaterThan(season.start.get('bruno')!);
+    const f = seasonForecast('nuovo', season, games, games)!;
+    // The game against the other esordiente is left out
+    expect(f).toMatchObject({ games: 2, played: 2, points: 1.5, newcomer: true });
+    const expected = expectedScore(top, season.start.get('bruno')!) + expectedScore(top, season.start.get('carla')!);
+    expect(f.expected).toBeCloseTo(expected, 9);
+    expect(f.expectedSoFar).toBeCloseTo(expected, 9);
+  });
+
+  it('is taken as sure: a narrower spread than the strongest player has on the same games', () => {
+    const annaGames = [g('anna', 'bruno', '1-0', 10), g('carla', 'anna', '½-½', 11)];
+    const anna = seasonForecast('anna', season, annaGames, annaGames)!;
+    const nuovo = seasonForecast('nuovo', season, games, games)!;
+    expect(nuovo.expectedSoFar).toBeCloseTo(anna.expectedSoFar, 9);
+    expect(nuovo.spread).toBeLessThan(anna.spread);
+  });
+
+  it('is none in the first season, where everyone is an esordiente', () => {
+    expect(newcomerRating(rep.seasons[0])).toBeUndefined();
+    expect(seasonForecast('anna', rep.seasons[0], games, [])).toBeNull();
   });
 });
 

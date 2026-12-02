@@ -512,7 +512,7 @@ export function PlayerPage({ handle, config, history, gameStates, nameOf, presen
             <span className="pillsbury-goal-text">
               <span className="pillsbury-goal-label">Obiettivo per il Trofeo Pillsbury</span>
               <span className="pillsbury-goal-val">
-                {fmt(pronostico)} {pronostico === 1 ? "punto" : "punti"} <small>su {countedOf} partite</small>
+                {fmt(pronostico)} {pronostico === 1 ? "punto" : "punti"} <small>su {countedOf} partite{forecast.newcomer && ", quello del più forte"}</small>
               </span>
             </span>
             <span className="pillsbury-goal-go" aria-hidden="true">›</span>

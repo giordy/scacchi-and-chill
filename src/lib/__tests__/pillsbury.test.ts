@@ -26,18 +26,73 @@ describe('the race for the Trofeo Pillsbury', () => {
   const race = pillsburyRace(players, report, history, history, states);
 
   it('orders who played by the points beyond the pronostico, with an arrow each', () => {
-    expect(race.rows.map((r) => r.handle)).toEqual(['carla', 'bruno', 'anna']);
+    // Dario, an esordiente, beat Anna: his objective is hers, the strongest player's
+    expect(race.rows.map((r) => r.handle)).toEqual(['carla', 'dario', 'bruno', 'anna']);
     expect(race.rows[0].trend).toBe('up');
     expect(race.rows.map((r) => r.trend)).toContain('down');
   });
 
-  it('keeps apart who has not played a game that counts, and the esordienti', () => {
+  it('keeps apart who has not played a game that counts', () => {
     expect(race.waiting).toEqual(['elena']);
-    // The games that count, played of all: Carla played Anna and Bruno; Dario, an esordiente, has none
+    // The games that count, played of all: Carla played Anna and Bruno; Anna's game against Dario,
+    // an esordiente, counts for him alone
     expect(race.counted.carla).toEqual({ played: 2, games: 2 });
     expect(race.counted.elena).toEqual({ played: 0, games: 0 });
-    expect(race.counted.dario).toBeUndefined();
+    expect(race.counted.anna).toEqual({ played: 1, games: 1 });
+    expect(race.counted.dario).toEqual({ played: 1, games: 1 });
+  });
+
+  it("has the esordienti in the race, with the strongest player's objective", () => {
     expect(race.newcomers).toEqual(['dario']);
+    expect(race.forecasts.dario.newcomer).toBe(true);
+    expect(race.forecasts.dario.expected).toBeCloseTo(0.5, 9); // against Anna, the strongest
+  });
+
+  it('does not count the esordienti for the players the trophy needs', () => {
+    // Anna, Bruno, Carla and Elena are four, Dario apart: without Elena the trophy is suspended
+    expect(race.suspended).toBe(false);
+    const three = pillsburyRace(players.filter((p) => p.handle !== 'elena'), report, history, history, states);
+    expect(three.suspended).toBe(true);
+    expect(three.rows.map((r) => r.handle)).toContain('dario');
+  });
+});
+
+describe('an esordiente in the race for the trophy', () => {
+  const report = computeElo([
+    { key: 's1', players: ['anna', 'bruno', 'carla', 'elena'], games: [g('anna', 'bruno', '1-0', 1), g('anna', 'carla', '1-0', 2), g('anna', 'elena', '1-0', 3), g('bruno', 'carla', '½-½', 4)] },
+    { key: 'current', players: ['anna', 'bruno', 'carla', 'dario', 'elena'], games: [] },
+  ]);
+  const pairs: [string, string][] = [
+    ['dario', 'anna'], ['bruno', 'dario'], ['dario', 'carla'], ['elena', 'dario'],
+    ['anna', 'bruno'], ['carla', 'anna'], ['anna', 'elena'], ['bruno', 'carla'], ['elena', 'bruno'], ['carla', 'elena'],
+  ];
+  const history = pairs.map(([white, black], i) => ({ round: String(i + 1), white, black, url: `https://lichess.org/game000${i}` }));
+  // Each game as the Elo expects, near enough: the strongest wins, the others draw. Dario's results vary
+  const race = (dario: ('1-0' | '0-1' | '½-½')[]) => {
+    const results = [...dario, '1-0', '0-1', '1-0', '½-½', '½-½', '½-½'];
+    const states = Object.fromEntries(
+      history.map((h, i) => {
+        const r = results[i];
+        const winner = r === '1-0' ? ('white' as const) : r === '0-1' ? ('black' as const) : undefined;
+        const id = `game000${i}`;
+        return [id, { id, status: winner ? 'resign' : 'draw', winner, lastMoveAt: 10 + i }];
+      })
+    );
+    return pillsburyRace(players, report, history, history, states);
+  };
+
+  it('wins it by doing better than the strongest player would', () => {
+    // Dario beats everyone, Anna the strongest included
+    const r = race(['1-0', '0-1', '1-0', '0-1']);
+    expect(r.rows[0].handle).toBe('dario');
+    expect(pillsburyWinners(r).map((w) => w.handle)).toEqual(['dario']);
+  });
+
+  it('is below it doing as well as an average player', () => {
+    // Loses to Anna, draws with the others: what Bruno or Carla would do
+    const r = race(['0-1', '½-½', '½-½', '½-½']);
+    expect(r.rows.find((x) => x.handle === 'dario')!.trend).toBe('down');
+    expect(pillsburyWinners(r).map((w) => w.handle)).not.toContain('dario');
   });
 });
 

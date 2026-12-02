@@ -3810,6 +3810,15 @@ button.btn-mini.is-active { background: var(--brass-soft); }
 /* Under the Stato of the Pillsbury table: "2 di 10", the games that count played of all */
 .pillsbury-winner { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--brass); white-space: nowrap; }
 .objective-reached { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--brass); white-space: nowrap; }
+/* "Esordiente" under the name: a tap says what their objective is. Left column: the bubble opens rightwards */
+.infotip:has(> .newcomer-goal) { display: block; margin-top: 2px; line-height: 1.2; }
+.infotip:has(> .newcomer-goal) .infotip-bubble { left: -6px; right: auto; }
+/* Its cell above the sticky cells of the rows below, which would cover the bubble */
+.pillsbury-table td.sticky-col:has(.infotip.is-open),
+.pillsbury-table td.sticky-col:has(.infotip:hover) {
+  z-index: 3;
+}
+button.infotip-trigger.cell-tip.newcomer-goal { font-size: 12px; color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; white-space: nowrap; }
 .counted-games { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); white-space: nowrap; }
 
 /* On a phone the Elo is at the left of its row: its explanation opens from its left edge */

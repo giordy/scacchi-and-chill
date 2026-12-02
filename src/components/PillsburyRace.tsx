@@ -11,6 +11,10 @@ import { computeStandings } from '../lib/standings';
 
 const TREND_LABEL: Record<TrendKind, string> = { up: "sopra l'obiettivo", same: "in linea con l'obiettivo", down: "sotto l'obiettivo" };
 
+// What an esordiente's objective is, next to their name in the table
+const NEWCOMER_GOAL =
+  "Senza un Elo affidabile, il suo obiettivo è il più ambizioso: i punti che farebbe il giocatore più forte, con le stesse partite.";
+
 // 1.5 -> "1½", 0.5 -> "½"
 const halves = (n: number) => String(n).replace('.5', '½').replace(/^0½/, '½');
 
@@ -91,6 +95,11 @@ export function PillsburyRace({
                 <span aria-hidden="true">🎯</span> Obiettivo raggiunto
               </span>
             )}
+            {f?.newcomer && (
+              <InfoTip className="cell-tip newcomer-goal" text={NEWCOMER_GOAL}>
+                Esordiente
+              </InfoTip>
+            )}
           </div>
         </td>
         <td className="col-center">
@@ -117,7 +126,7 @@ export function PillsburyRace({
         <p className="note">Il trofeo parte dalla seconda stagione: nella prima sono tutti esordienti.</p>
       ) : race.suspended ? (
         <p className="note">
-          Quest'anno il {PILLSBURY_TITLE} è sospeso: servono almeno {PILLSBURY_MIN_PLAYERS} giocatori in corsa, e gli esordienti non lo sono.
+          Quest'anno il {PILLSBURY_TITLE} è sospeso: servono almeno {PILLSBURY_MIN_PLAYERS} giocatori in corsa, oltre agli esordienti.
         </p>
       ) : (
         <>
@@ -144,7 +153,7 @@ export function PillsburyRace({
                     <InfoTip className="cell-tip th-tip" text="I punti fatti nelle partite che contano per il trofeo, e quante ne ha giocate">Punti</InfoTip>
                   </th>
                   <th className="col-center" scope="col">
-                    <InfoTip className="cell-tip th-tip" text="I punti previsti dall'Elo del torneo a inizio stagione, contro il suo calendario">Obiettivo</InfoTip>
+                    <InfoTip className="cell-tip th-tip" text="I punti previsti dall'Elo del torneo a inizio stagione, contro il suo calendario (per un esordiente, con l'Elo del giocatore più forte)">Obiettivo</InfoTip>
                   </th>
                   <th className="col-center" scope="col">
                     <InfoTip className="cell-tip th-tip" text="I punti a fine stagione se da qui in poi ogni partita va come prevede l'Elo. ▲ sopra l'obiettivo, ▼ sotto">Ritmo</InfoTip>
@@ -165,7 +174,7 @@ export function PillsburyRace({
           {race.rows.length === 0 && <p className="note note-top-xs">La corsa parte con le prime partite concluse.</p>}
           {race.newcomers.length > 0 && (
             <p className="note note-top-xs">
-              {namesList(race.newcomers.map(nameOf))} {race.newcomers.length === 1 ? "è esordiente: entra" : "sono esordienti: entrano"} in corsa dalla prossima stagione. Le partite con gli esordienti contano solo per la classifica.
+              {namesList(race.newcomers.map(nameOf))} {race.newcomers.length === 1 ? "è esordiente: senza un Elo affidabile, il suo obiettivo è" : "sono esordienti: senza un Elo affidabile, il loro obiettivo è"} quello del giocatore più forte, con le stesse partite. Per gli altri le partite contro gli esordienti non contano.
             </p>
           )}
         </>
@@ -177,7 +186,7 @@ export function PillsburyRace({
       <details className="pillsbury-about">
         <summary>Come funziona</summary>
         <p className="note note-top-xs">
-          L'obiettivo è fisso per la stagione e lo trovate anche nel vostro profilo. La graduatoria pesa lo scarto con quanto è sicuro l'obiettivo: chi ha un Elo ancora incerto, come chi gioca la prima stagione, deve superarlo di più, perché una parte dello scarto può venire dall'Elo e non dalla sua stagione. Le partite con gli esordienti e quelle decise a tavolino non contano.
+          L'obiettivo è fisso per la stagione e lo trovate anche nel vostro profilo. La graduatoria pesa lo scarto con quanto è sicuro l'obiettivo: chi ha un Elo ancora incerto, come chi gioca la prima stagione, deve superarlo di più, perché una parte dello scarto può venire dall'Elo e non dalla sua stagione. Chi è esordiente, senza un Elo affidabile, ha l'obiettivo più ambizioso, quello del giocatore più forte: così una stima sbagliata non gli regala niente. Le partite contro gli esordienti e quelle decise a tavolino non contano per l'obiettivo.
         </p>
         <p className="note note-top-xs">
           <strong>Perché Pillsbury.</strong> {PILLSBURY_ORIGIN}

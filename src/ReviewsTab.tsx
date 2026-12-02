@@ -201,9 +201,9 @@ export function ReviewsTab({ history, gameStates, config, nameOf, triggerToast, 
       add(
         ``,
         `TROFEO PILLSBURY`,
-        `- È il secondo trofeo della stagione, meno importante dello ${scudetto}: va a chi, a fine stagione, ha superato di più il proprio obiettivo di punti, calcolato dal suo livello di inizio stagione. Gli esordienti non sono in corsa.`,
+        `- È il secondo trofeo della stagione, meno importante dello ${scudetto}: va a chi, a fine stagione, ha superato di più il proprio obiettivo di punti, calcolato dal suo livello di inizio stagione. Gli esordienti, senza un livello noto, concorrono con l'obiettivo del giocatore più forte.`,
         `- Dagli al massimo una o due frasi, sempre dopo lo ${scudetto}. Puoi anche farlo capire dentro il pezzo di un giocatore (per esempio "una stagione sopra le attese").`,
-        `- Nomina solo chi è sopra le attese. Non dire mai chi è sotto, non fare elenchi di chi è in linea, niente numeri, e non sottolineare che gli esordienti sono esclusi.`,
+        `- Nomina solo chi è sopra le attese. Non dire mai chi è sotto, non fare elenchi di chi è in linea, niente numeri.`,
       );
       if (reviewType === "finale") {
         add(up.length > 0 ? `- Il vincitore in una frase semplice, subito dopo il campione.` : `- Nessuno è andato sopra le attese: il trofeo quest'anno non viene assegnato. Dillo in mezza frase o non citarlo.`);

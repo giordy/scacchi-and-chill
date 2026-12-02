@@ -504,7 +504,8 @@ const morePoints = (n: number) => `+${pointsText(roundHalf(n))}`;
 // The objectives of the season (the pronostico, as the Pillsbury table shows it) and the Trofeo
 // Pillsbury. An objective is reached when the points on the games that count for it (not those at
 // the table, nor those against an esordiente) come to it: a moment for everyone, strong or not,
-// since it is measured on what was expected of each. Esordienti have none; nor has who left.
+// since it is measured on what was expected of each. An esordiente's is the strongest player's
+// (see seasonForecast); who left has none.
 // The trophy is told with the end of the season, as the awards give it (lib/awards.ts).
 function objectiveEvents(input: CurrentSeasonInput, elo: EloReport, calendar: HistoryGame[], seasonEnd: number | undefined): ActivityEvent[] {
   const events: ActivityEvent[] = [];
