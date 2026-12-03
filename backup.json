@@ -2753,11 +2753,281 @@
       "white": "frasal"
     },
     {
+      "analysis": {
+        "at": "2026-12-02T12:41:51.175Z",
+        "best": [
+          {
+            "after": 48,
+            "color": "black",
+            "fen": "r1bqkb1r/pppp1ppp/2n5/8/3NN3/8/PPP2PPP/R1BQKB1R b KQkq - 0 6",
+            "gap": 37,
+            "move": {
+              "piece": "q",
+              "to": "e7"
+            },
+            "ply": 12,
+            "san": "Qe7",
+            "uci": "d8e7"
+          },
+          {
+            "after": 51,
+            "color": "black",
+            "fen": "r1b1kb1r/ppppq1pp/8/5pB1/3QN3/8/PPP2PPP/R3KB1R b KQkq - 1 9",
+            "gap": 42,
+            "move": {
+              "capture": "n",
+              "check": true,
+              "piece": "q",
+              "to": "e4"
+            },
+            "ply": 18,
+            "san": "Qxe4+",
+            "uci": "e7e4"
+          },
+          {
+            "after": 46,
+            "color": "white",
+            "fen": "r1b2rk1/pp4pp/2p5/3p4/4p3/1B2P3/PPP3PP/2KR3R w - - 1 16",
+            "gap": 16,
+            "move": {
+              "piece": "p",
+              "to": "c4"
+            },
+            "ply": 31,
+            "san": "c4",
+            "uci": "c2c4"
+          },
+          {
+            "after": 45,
+            "alt": {
+              "gain": 4
+            },
+            "color": "white",
+            "fen": "2r2rk1/pp4pp/4b3/3B4/4p3/4P3/PP4PP/2KR3R w - - 1 19",
+            "gap": 38,
+            "move": {
+              "piece": "k",
+              "to": "b1"
+            },
+            "ply": 37,
+            "san": "Kb1",
+            "uci": "c1b1"
+          }
+        ],
+        "chances": [],
+        "curve": [
+          53,
+          53,
+          52,
+          52,
+          51,
+          51,
+          51,
+          51,
+          51,
+          51,
+          53,
+          53,
+          52,
+          51,
+          53,
+          53,
+          53,
+          48,
+          49,
+          48,
+          49,
+          39,
+          39,
+          39,
+          38,
+          40,
+          39,
+          25,
+          24,
+          24,
+          47,
+          46,
+          43,
+          43,
+          44,
+          44,
+          44,
+          45,
+          46,
+          46,
+          47,
+          42,
+          42,
+          41,
+          41,
+          11,
+          11,
+          11,
+          10,
+          9,
+          10,
+          10,
+          10,
+          6,
+          6,
+          4,
+          4,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          0,
+          0,
+          2,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "engine": "Stockfish 19",
+        "id": "sACUqZpV",
+        "missed": [
+          {
+            "bestSan": "g3",
+            "bestUci": "g4g3",
+            "color": "black",
+            "fen": "8/pp6/8/4k3/1P2P1p1/P3K3/8/3q4 b - - 0 38",
+            "mate": 3,
+            "ply": 76,
+            "san": "Qf3+",
+            "uci": "d1f3",
+            "won": true
+          }
+        ],
+        "nodes": 600000,
+        "phases": {
+          "end": 29,
+          "middle": 18
+        },
+        "promotions": [
+          {
+            "color": "black",
+            "fen": "6k1/pp6/8/6p1/4P3/8/PP5p/5K2 b - - 0 32",
+            "ply": 64,
+            "san": "h1=Q+",
+            "uci": "h2h1q"
+          }
+        ],
+        "swings": 2,
+        "turns": [
+          {
+            "after": 53,
+            "before": 76,
+            "bestMove": {
+              "piece": "p",
+              "to": "b5"
+            },
+            "bestSan": "b5",
+            "bestUci": "b7b5",
+            "color": "black",
+            "fen": "r1b1k2r/pp4pp/2p5/3p4/4p3/1B2P3/PPP3PP/2KR3R b kq - 0 15",
+            "move": {
+              "castle": true,
+              "piece": "k",
+              "to": "g8"
+            },
+            "ply": 30,
+            "reply": {
+              "piece": "p",
+              "played": true,
+              "san": "c4",
+              "to": "c4"
+            },
+            "san": "O-O",
+            "uci": "e8g8"
+          },
+          {
+            "after": 11,
+            "before": 41,
+            "bestMove": {
+              "piece": "p",
+              "to": "h4"
+            },
+            "bestSan": "h4",
+            "bestUci": "h2h4",
+            "color": "white",
+            "fen": "6k1/pp4pp/8/3R4/4p3/4P3/PP4rP/2K5 w - - 0 23",
+            "move": {
+              "piece": "r",
+              "to": "d4"
+            },
+            "ply": 45,
+            "reply": {
+              "capture": "p",
+              "piece": "r",
+              "played": true,
+              "san": "Rxh2",
+              "to": "h2"
+            },
+            "san": "Rd4",
+            "uci": "d5d4"
+          }
+        ],
+        "v": 5
+      },
       "black": "drake097",
       "createdAt": 1795848729634,
       "lichess": {
+        "createdAt": 1795852209850,
+        "daysPerTurn": 2,
+        "division": {
+          "end": 29,
+          "middle": 18
+        },
         "id": "sACUqZpV",
-        "status": "started"
+        "lastFen": "8/pp6/8/4k3/1P2P1p1/P3Kq2/8/8 w - - 1 1",
+        "lastMove": "d1f3",
+        "lastMoveAt": 1796215112610,
+        "moves": "e4 e5 Nf3 Nc6 Nc3 Nf6 d4 exd4 Nxd4 Nxe4 Nxe4 Qe7 Qd3 Nxd4 Qxd4 f5 Bg5 Qxe4+ Qxe4+ fxe4 Bc4 c6 O-O-O d5 Bb3 Bc5 Be3 Bxe3+ fxe3 O-O c4 Be6 cxd5 cxd5 Bxd5 Rac8+ Kb1 Bxd5 Rxd5 Rf2 Rc1 Rxc1+ Kxc1 Rxg2 Rd4 Rxh2 Rxe4 h5 Rf4 g5 Rf5 Rg2 e4 h4 Kd1 h3 Ke1 h2 Rf1 Rg1 Kf2 Rxf1+ Kxf1 h1=Q+ Ke2 Kf7 Kd3 Ke6 Kd4 Qd1+ Ke3 Ke5 b4 g4 a3 Qf3+",
+        "opening": {
+          "eco": "C47",
+          "name": "Four Knights Game: Scotch Variation Accepted",
+          "ply": 8
+        },
+        "perf": "correspondence",
+        "players": {
+          "black": {
+            "provisional": true,
+            "rating": 1644,
+            "ratingDiff": 123,
+            "user": {
+              "id": "drake097",
+              "name": "drake097"
+            }
+          },
+          "white": {
+            "rating": 1677,
+            "ratingDiff": -23,
+            "user": {
+              "flair": "food-drink.brown-mushroom",
+              "id": "giords",
+              "name": "giords",
+              "patron": true,
+              "patronColor": 10
+            }
+          }
+        },
+        "rated": true,
+        "source": "friend",
+        "speed": "correspondence",
+        "status": "resign",
+        "variant": "standard",
+        "winner": "black"
       },
       "round": "4",
       "url": "https://lichess.org/game/sACUqZpV",
