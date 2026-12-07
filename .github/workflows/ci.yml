@@ -1,0 +1,51 @@
+name: Checks
+
+# Type check, tests, Firestore rules tests and build, on every pull request (and every new commit
+# pushed to it), so a broken change shows a red check before the merge. The deploy workflow runs
+# the same checks before publishing the site.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      # A newer commit on the same pull request makes the older run useless
+      group: checks-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      # The Firestore emulator, for the tests of firestore.rules, runs on Java
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Test the Firestore rules
+        run: npm run test:rules
+
+      - name: Build
+        run: npm run build

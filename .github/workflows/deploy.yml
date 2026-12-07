@@ -14,12 +14,16 @@ concurrency:
   group: "pages"
   cancel-in-progress: false
 
-# Two jobs, as in GitHub's own Pages workflow: in a single job the deploy step looked up the site
-# package right after it was uploaded and often did not find it yet ("No artifacts named
-# github-pages were found"), while a re-run found it. A failed deploy can also be re-run alone,
-# without the tests.
+# The checks (.github/workflows/ci.yml) first, then build and deploy as two jobs, as in GitHub's own
+# Pages workflow: in a single job the deploy step looked up the site package right after it was
+# uploaded and often did not find it yet ("No artifacts named github-pages were found"), while a
+# re-run found it. A failed deploy can also be re-run alone, without the tests.
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,28 +32,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
+          cache: npm
 
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
-
-      - name: Test
-        run: npm test
-
-      # The Firestore emulator, for the tests of firestore.rules, runs on Java
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Test the Firestore rules
-        run: npm run test:rules
+        run: npm ci --no-audit --no-fund
 
       - name: Setup Pages
         id: pages
