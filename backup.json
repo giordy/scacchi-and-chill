@@ -4054,6 +4054,10 @@
     {
       "black": "fsgach",
       "createdAt": 1797145043935,
+      "lichess": {
+        "id": "WE7I79YK",
+        "status": "started"
+      },
       "round": "5",
       "url": "https://lichess.org/game/WE7I79YK",
       "white": "drake097"
@@ -4072,6 +4076,10 @@
     {
       "black": "scarsoforteh",
       "createdAt": 1797145044369,
+      "lichess": {
+        "id": "fn4TehpN",
+        "status": "started"
+      },
       "round": "5",
       "url": "https://lichess.org/game/fn4TehpN",
       "white": "luca_sgarbossa"
@@ -4079,6 +4087,10 @@
     {
       "black": "giords",
       "createdAt": 1797145043759,
+      "lichess": {
+        "id": "TcZd3J4b",
+        "status": "started"
+      },
       "round": "5",
       "url": "https://lichess.org/game/TcZd3J4b",
       "white": "matepaco"
