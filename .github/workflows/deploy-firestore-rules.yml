@@ -4,13 +4,15 @@ name: Deploy Firestore rules
 # (or on demand via Actions -> Deploy Firestore rules -> Run workflow).
 # Runs the Firestore rules test suite first so broken rules are never deployed.
 # Uses the existing FIREBASE_SERVICE_ACCOUNT secret (which needs the Firebase Rules Admin role,
-# roles/firebaserules.admin, in Google Cloud IAM); without the secret the workflow skips deploy.
+# roles/firebaserules.admin, and Service Usage Consumer, roles/serviceusage.serviceUsageConsumer,
+# in Google Cloud IAM); without the secret the workflow skips deploy.
 on:
   push:
     branches: ["main", "master"]
     paths:
       - "firestore.rules"
       - "firebase.json"
+      - "firebase-applet-config.json"
   workflow_dispatch:
 
 permissions:
@@ -55,8 +57,20 @@ jobs:
             exit 0
           fi
           sa="$RUNNER_TEMP/sa.json"
-          trap 'rm -f "$sa"' EXIT
+          cfg="$RUNNER_TEMP/firebase-deploy.json"
+          trap 'rm -f "$sa" "$cfg"' EXIT
           umask 077
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$sa"
-          project_id=$(node -e 'const fs = require("node:fs"); const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).project_id; if (!/^[a-z0-9-]+$/.test(p || "")) process.exit(1); process.stdout.write(p);' "$sa")
-          GOOGLE_APPLICATION_CREDENTIALS="$sa" npx -y firebase-tools@15.38.1 deploy --only firestore:rules --project "$project_id" --non-interactive
+          project_id=$(node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const sa = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const app = JSON.parse(fs.readFileSync("firebase-applet-config.json", "utf8"));
+            const projectId = sa.project_id || "";
+            if (!/^[a-z0-9-]+$/.test(projectId)) process.exit(1);
+            const database = app.firestoreDatabaseId || "(default)";
+            const cfg = { firestore: { database, rules: path.resolve("firestore.rules") } };
+            fs.writeFileSync(process.argv[2], JSON.stringify(cfg, null, 2));
+            process.stdout.write(projectId);
+          ' "$sa" "$cfg")
+          GOOGLE_APPLICATION_CREDENTIALS="$sa" npx -y firebase-tools@15.38.1 deploy --only firestore:rules --config "$cfg" --project "$project_id" --non-interactive
