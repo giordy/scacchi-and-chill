@@ -278,6 +278,7 @@ export async function replaceAllGames(games: HistoryGame[]): Promise<void> {
         black: g.black,
         url: g.url || "",
         createdAt: g.createdAt || g.lichess?.createdAt || Date.now(),
+        ...(typeof g.expiresAt === "number" && g.expiresAt > 0 ? { expiresAt: g.expiresAt } : {}),
         updatedAt: new Date().toISOString(),
       };
       // Firestore rejects undefined values: the JSON round trip drops them
