@@ -37,6 +37,24 @@ function singleRootConfigPlugin(): Plugin {
 export default defineConfig({
   plugins: [react(), singleRootConfigPlugin()],
   base: './',
+  build: {
+    rollupOptions: {
+      output: {
+        // Keep Firebase SDK modules in dedicated cacheable chunks (still loaded only when #admin opens)
+        manualChunks(id) {
+          if (id.includes('node_modules/@firebase/firestore') || id.includes('node_modules/firebase/firestore')) {
+            return 'firebase-firestore';
+          }
+          if (id.includes('node_modules/@firebase/auth') || id.includes('node_modules/firebase/auth')) {
+            return 'firebase-auth';
+          }
+          if (id.includes('node_modules/@firebase/') || id.includes('node_modules/firebase/')) {
+            return 'firebase-core';
+          }
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   AppConfig,
   HistoryGame,
@@ -19,10 +19,12 @@ import { useTokenCheck } from './hooks/useTokenCheck';
 import { LoadingScreen } from './components/LoadingScreen';
 import { Notice } from './components/Notice';
 import { RoundsTab } from './tabs/RoundsTab';
-import { SeasonsTab } from './tabs/SeasonsTab';
-import { PlayersTab } from './tabs/PlayersTab';
-import { SettingsTab } from './tabs/SettingsTab';
-import { WhatsAppTab } from './tabs/WhatsAppTab';
+
+// Secondary organizer tabs are loaded on demand so opening #admin on mobile downloads only Turni
+const SeasonsTab = lazy(() => import('./tabs/SeasonsTab').then((m) => ({ default: m.SeasonsTab })));
+const PlayersTab = lazy(() => import('./tabs/PlayersTab').then((m) => ({ default: m.PlayersTab })));
+const SettingsTab = lazy(() => import('./tabs/SettingsTab').then((m) => ({ default: m.SettingsTab })));
+const WhatsAppTab = lazy(() => import('./tabs/WhatsAppTab').then((m) => ({ default: m.WhatsAppTab })));
 import { applyWithdrawals } from './lib/withdrawals';
 import { AlertsPanel } from './components/AdminAlerts';
 import { adminAlerts } from './lib/adminAlerts';
@@ -300,77 +302,81 @@ export default function AdminApp({ config, setConfig, history, setHistory, games
         </>
       )}
 
-      {activeTab === 'whatsapp' && (
-        <>
-          <Notice notice={notice} />
-          <WhatsAppTab
-            config={config}
-            history={seasonHistory}
-            gameStates={lichess.gameStates}
-            nameOf={nameOf}
-            organizer={organizer}
-            flash={flash}
-            triggerToast={triggerToast}
-            seasons={seasons}
-          />
-        </>
-      )}
+      {activeTab !== 'rounds' && (
+        <Suspense fallback={<LoadingScreen label="Caricamento sezione…" />}>
+          {activeTab === 'whatsapp' && (
+            <>
+              <Notice notice={notice} />
+              <WhatsAppTab
+                config={config}
+                history={seasonHistory}
+                gameStates={lichess.gameStates}
+                nameOf={nameOf}
+                organizer={organizer}
+                flash={flash}
+                triggerToast={triggerToast}
+                seasons={seasons}
+              />
+            </>
+          )}
 
-      {activeTab === 'players' && (
-        <>
-          <Notice notice={notice} />
-          <PlayersTab
-            config={config}
-            history={history}
-            setHistory={setHistory}
-            gameStates={lichess.gameStates}
-            seasons={seasons}
-            flash={flash}
-            onUpdateTournamentMeta={updateTournamentMeta}
-            onUpdatePlayers={updatePlayers}
-            onUpdateSchedule={updateSchedule}
-          />
-        </>
-      )}
+          {activeTab === 'players' && (
+            <>
+              <Notice notice={notice} />
+              <PlayersTab
+                config={config}
+                history={history}
+                setHistory={setHistory}
+                gameStates={lichess.gameStates}
+                seasons={seasons}
+                flash={flash}
+                onUpdateTournamentMeta={updateTournamentMeta}
+                onUpdatePlayers={updatePlayers}
+                onUpdateSchedule={updateSchedule}
+              />
+            </>
+          )}
 
-      {activeTab === 'seasons' && (
-        <>
-          <Notice notice={notice} />
-          <SeasonsTab
-            config={config}
-            settings={settings}
-            setSettings={organizer.setSettings}
-            history={history}
-            setHistory={setHistory}
-            onSeasonReset={() => setOpenRoundRaw("")}
-            gameStates={lichess.gameStates}
-            seasons={seasons}
-            flash={flash}
-            onUpdateTournamentMeta={updateTournamentMeta}
-            onUpdateSchedule={updateSchedule}
-            closeReminders={closeReminders(checklistInput)}
-          />
-        </>
-      )}
+          {activeTab === 'seasons' && (
+            <>
+              <Notice notice={notice} />
+              <SeasonsTab
+                config={config}
+                settings={settings}
+                setSettings={organizer.setSettings}
+                history={history}
+                setHistory={setHistory}
+                onSeasonReset={() => setOpenRoundRaw("")}
+                gameStates={lichess.gameStates}
+                seasons={seasons}
+                flash={flash}
+                onUpdateTournamentMeta={updateTournamentMeta}
+                onUpdateSchedule={updateSchedule}
+                closeReminders={closeReminders(checklistInput)}
+              />
+            </>
+          )}
 
-      {activeTab === 'settings' && (
-        <>
-          <Notice notice={notice} />
-          <SettingsTab
-            config={config}
-            settings={settings}
-            setSettings={organizer.setSettings}
-            history={history}
-            setHistory={setHistory}
-            seasons={seasons}
-            organizer={organizer}
-            flash={flash}
-            onUpdateTournamentMeta={updateTournamentMeta}
-            onUpdatePlayers={updatePlayers}
-            onUpdateSchedule={updateSchedule}
-            tokenCheck={tokenState}
-          />
-        </>
+          {activeTab === 'settings' && (
+            <>
+              <Notice notice={notice} />
+              <SettingsTab
+                config={config}
+                settings={settings}
+                setSettings={organizer.setSettings}
+                history={history}
+                setHistory={setHistory}
+                seasons={seasons}
+                organizer={organizer}
+                flash={flash}
+                onUpdateTournamentMeta={updateTournamentMeta}
+                onUpdatePlayers={updatePlayers}
+                onUpdateSchedule={updateSchedule}
+                tokenCheck={tokenState}
+              />
+            </>
+          )}
+        </Suspense>
       )}
     </AdminConsole>
   );
