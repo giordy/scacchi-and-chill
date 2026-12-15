@@ -102,11 +102,44 @@ function scoredOutcome(g, states, idOf) {
 // High-signal chronicle events since the previous sync run, and the next state to persist in
 // private/push.chronicle. On the first run (no prev.chronicle) or after a season change, only
 // records the snapshot so turning notifications on never replays old events.
+function applyWithdrawalsForChronicle(games, schedule, withdrawals) {
+  const lower = (h) => String(h ?? '').toLowerCase();
+  const involves = (g, h) => lower(g.white) === h || lower(g.black) === h;
+  const same = (a, b) => String(a.round) === String(b.round) && lower(a.white) === lower(b.white) && lower(a.black) === lower(b.black);
+  let outGames = [...games];
+  let outSchedule = [...schedule];
+  for (const w of withdrawals ?? []) {
+    const h = lower(w?.handle);
+    if (!h) continue;
+    if (w.mode === 'annulled') {
+      outGames = outGames.filter((g) => !involves(g, h));
+      outSchedule = outSchedule.filter((m) => !involves(m, h));
+    } else if (w.mode === 'forfeit') {
+      const forfeits = Array.isArray(w.forfeits) ? w.forfeits : [];
+      outGames = [
+        ...outGames.filter((g) => !forfeits.some((f) => same(f, g))),
+        ...forfeits.map((f) => ({
+          ...f,
+          url: '',
+          lichess: { id: '', status: 'forfeit', winner: lower(f.white) === h ? 'black' : 'white' },
+        })),
+      ];
+    } else if (w.replacedBy?.handle) {
+      const to = w.replacedBy.handle;
+      const swap = (x) => (involves(x, h) ? { ...x, white: lower(x.white) === h ? to : x.white, black: lower(x.black) === h ? to : x.black } : x);
+      outGames = outGames.map(swap);
+      outSchedule = outSchedule.map(swap);
+    }
+  }
+  return { games: outGames, schedule: outSchedule };
+}
+
 export function chronicleNews(tournament, games, states, prev, idOf) {
   const season = String(tournament?.season ?? '');
   const lower = (h) => String(h).toLowerCase();
-  const schedule = Array.isArray(tournament?.schedule) ? tournament.schedule : [];
-  const names = new Set([...schedule.map((m) => String(m.round)), ...games.map((g) => String(g.round))]);
+  const rawSchedule = Array.isArray(tournament?.schedule) ? tournament.schedule : [];
+  const { games: effectiveGames, schedule } = applyWithdrawalsForChronicle(games, rawSchedule, tournament?.withdrawals);
+  const names = new Set([...schedule.map((m) => String(m.round)), ...effectiveGames.map((g) => String(g.round))]);
   const allRounds = [...names].sort(byRound);
 
   const startedRounds = [];
@@ -115,7 +148,7 @@ export function chronicleNews(tournament, games, states, prev, idOf) {
 
   for (const r of allRounds) {
     const scheduled = schedule.filter((m) => String(m.round) === r);
-    const created = games.filter((g) => String(g.round) === r && g.url);
+    const created = effectiveGames.filter((g) => String(g.round) === r && (g.url || g.decision || g.lichess?.status === 'forfeit'));
     if (created.length > 0) startedRounds.push(r);
     let doneCount = 0;
     for (const g of created) {
