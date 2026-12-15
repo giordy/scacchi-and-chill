@@ -378,6 +378,7 @@ export async function saveGamesBatchToFirebase(
         black: game.black,
         url: game.url || "",
         createdAt: game.createdAt || Date.now(),
+        ...(typeof game.expiresAt === "number" && game.expiresAt > 0 ? { expiresAt: game.expiresAt } : {}),
         updatedAt: new Date().toISOString(),
       },
       { merge: true }
@@ -400,6 +401,7 @@ export async function replaceGameLink(old: HistoryGame, next: HistoryGame): Prom
     black: next.black,
     url: next.url,
     createdAt: next.createdAt || Date.now(),
+    ...(typeof next.expiresAt === "number" && next.expiresAt > 0 ? { expiresAt: next.expiresAt } : {}),
     updatedAt: new Date().toISOString(),
   };
   if (next.lichess) data.lichess = JSON.parse(JSON.stringify(next.lichess));
@@ -506,6 +508,7 @@ export function subscribeToGames(
             black: String(data.black),
             url: String(data.url || ""),
             createdAt: Number(data.createdAt) || undefined,
+            ...(Number(data.expiresAt) > 0 ? { expiresAt: Number(data.expiresAt) } : {}),
             lichess: data.lichess || undefined,
             ...(data.analysis ? { analysis: data.analysis } : {}),
             ...(cleanDecision(data.decision) ? { decision: cleanDecision(data.decision) } : {}),

@@ -223,7 +223,8 @@ export function RoundDetail({
           { white: m.white, black: m.black, url: "" },
           { round, settings, challengeName: config.challengeName }
         );
-        games.push({ round, white: m.white, black: m.black, url, createdAt: Date.now() });
+        const createdAt = Date.now();
+        games.push({ round, white: m.white, black: m.black, url, createdAt, expiresAt: createdAt + settings.expiry * 86400e3 });
       } catch (e) {
         errors.push(
           `${nameOf(m.white)} – ${nameOf(m.black)}: ` +

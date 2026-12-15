@@ -18,7 +18,7 @@ export function linkState(game: HistoryGame, state: LichessExportGame | undefine
   // Lichess exports a game only once its challenge is accepted: from then on it is being played
   if (state) return { kind: 'playing' };
   const created = game.createdAt ?? now;
-  const end = created + expiryDays * DAY_MS;
+  const end = typeof game.expiresAt === 'number' && game.expiresAt > 0 ? game.expiresAt : created + expiryDays * DAY_MS;
   return now > end ? { kind: 'expired', expiredAt: end } : { kind: 'waiting', expiresAt: end };
 }
 

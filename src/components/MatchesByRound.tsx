@@ -361,7 +361,7 @@ function MatchCard({
   const voided = s?.status === "aborted" || s?.status === "noStart";
   const challenge = game.url && (progress === "pending" || voided) ? linkState(game, s, expiryDays, now) : null;
   const canAccept = challenge?.kind === "waiting";
-  const hasCreatedAt = typeof game.createdAt === "number" && game.createdAt > 0;
+  const hasCreatedAt = (typeof game.expiresAt === "number" && game.expiresAt > 0) || (typeof game.createdAt === "number" && game.createdAt > 0);
   const pendingMeta = !game.url
     ? ["In programma", "link in arrivo all'inizio del turno"]
     : challenge?.kind === "expired"

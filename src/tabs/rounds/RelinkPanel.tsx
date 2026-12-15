@@ -62,9 +62,10 @@ export function RelinkPanel({
       const oldId = extractGameId(game.url);
       if (oldId && link.kind === 'waiting') await cancelChallenge(oldId, settings.token);
       const createdAt = Date.now();
+      const expiresAt = createdAt + settings.expiry * DAY_MS;
       await replace(
-        { round: game.round, white: game.white, black: game.black, url, createdAt },
-        relinkMessage(game.round, nameOf(game.white), nameOf(game.black), url, createdAt + settings.expiry * DAY_MS),
+        { round: game.round, white: game.white, black: game.black, url, createdAt, expiresAt },
+        relinkMessage(game.round, nameOf(game.white), nameOf(game.black), url, expiresAt),
         'Nuova sfida creata su Lichess e salvata nel turno.'
       );
     } catch (e) {
