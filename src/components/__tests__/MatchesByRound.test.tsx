@@ -219,14 +219,19 @@ describe('buildLaunchMessage', () => {
       templates: defaultConfig.messageTemplates,
       nameOf,
       matchesUrl: 'https://example.org/#/partite',
+      roundEnd: Date.UTC(2026, 10, 15, 22),
+      carryOver: [{ round: '4', white: 'elena', black: 'fabio', url: 'https://lichess.org/cccccccc' }],
       now: NOW,
     });
     expect(text).toContain('⚔️ *Turno 5: accoppiamenti*');
     expect(text).toContain('1️⃣ *Anna* ⚪ vs *Bruno* ⚫\n2️⃣ *Carla* ⚪ vs *Dario* ⚫');
-    expect(text).not.toContain('Elena');
+    expect(text).not.toContain('3️⃣');
     expect(text).not.toContain('https://lichess.org/');
     expect(text).toContain('🏖️ Riposa in questo turno: *Giulia*');
     expect(text).toContain('👉 https://example.org/#/partite');
+    // The link to #/partite stays right below the pairings, before round-end and carry-over updates
+    expect(text.indexOf('👉 https://example.org/#/partite')).toBeLessThan(text.indexOf('Il turno si chiude'));
+    expect(text.indexOf('Il turno si chiude')).toBeLessThan(text.indexOf('Continuano dai turni precedenti'));
   });
 
   it('drops the empty arrow line when no site URL or infoLink is available', () => {
