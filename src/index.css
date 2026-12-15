@@ -1524,6 +1524,23 @@ a.match-action:hover {
   background: color-mix(in srgb, var(--accent) 16%, var(--panel));
 }
 
+a.match-action.match-accept {
+  padding: 0 11px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+a.match-action.match-accept:hover {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+
+.match-card.is-waiting {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
 /* "Momenti" beside the ✨ only where the card has room for it (large phones, tablets); with a
    mouse, the title of the button says it */
 .match-action-label {

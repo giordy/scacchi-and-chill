@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MatchesByRound } from '../MatchesByRound';
 import { GameReplay } from '../GameReplay';
+import { buildLaunchMessage } from '../../tabs/rounds/LaunchMessage';
+import { defaultConfig } from '../../lib/config';
 import { summitKey } from '../../lib/summit';
 import { HistoryGame } from '../../types';
 
@@ -157,5 +159,83 @@ describe('MatchesByRound', () => {
       <GameReplay url="https://lichess.org/aaaaaaaa" title="Anna – Bruno" subtitle="Turno 1" opening="Caro-Kann Defense" ongoing onClose={() => {}} />
     );
     expect(live).not.toContain('Caro-Kann Defense');
+  });
+
+  it('shows a prominent Accept Challenge button for open challenges and hides broken links when expired or void', () => {
+    const NOW = Date.UTC(2026, 10, 5, 12);
+    const DAY = 86400e3;
+    const waiting: HistoryGame = { round: '2', white: 'anna', black: 'bruno', url: 'https://lichess.org/wwwwwwww', createdAt: NOW };
+    const noTimestamp: HistoryGame = { round: '2', white: 'carla', black: 'dario', url: 'https://lichess.org/nnnnnnnn' };
+    const expired: HistoryGame = { round: '2', white: 'elena', black: 'fabio', url: 'https://lichess.org/eeeeeeee', createdAt: NOW - 3 * DAY };
+    const voided: HistoryGame = { round: '2', white: 'giulia', black: 'luca', url: 'https://lichess.org/vvvvvvvv', createdAt: NOW, lichess: { id: 'vvvvvvvv', status: 'aborted' } };
+
+    const htmlWaiting = renderToStaticMarkup(<MatchesByRound games={[waiting]} gameStates={{}} nameOf={nameOf} expiryDays={2} now={NOW} />);
+    expect(htmlWaiting).toContain('match-accept');
+    expect(htmlWaiting).toContain('Accetta sfida');
+    expect(htmlWaiting).toContain('https://lichess.org/wwwwwwww');
+    expect(htmlWaiting).toMatch(/Da accettare entro sabato 0?7\/11 alle 13:00/);
+    expect(htmlWaiting).toContain('is-waiting');
+    expect(htmlWaiting).not.toContain('match-lichess');
+
+    const htmlNoTs = renderToStaticMarkup(<MatchesByRound games={[noTimestamp]} gameStates={{}} nameOf={nameOf} expiryDays={2} now={NOW} />);
+    expect(htmlNoTs).toContain('Sfida pronta');
+    expect(htmlNoTs).toContain('Accetta sfida');
+    expect(htmlNoTs).not.toContain('Da accettare entro');
+
+    const htmlExpired = renderToStaticMarkup(<MatchesByRound games={[expired]} gameStates={{}} nameOf={nameOf} expiryDays={2} now={NOW} />);
+    expect(htmlExpired).toContain('Link scaduto · nuovo link in arrivo');
+    expect(htmlExpired).not.toContain('match-accept');
+    expect(htmlExpired).not.toContain('https://lichess.org/eeeeeeee');
+
+    const htmlVoided = renderToStaticMarkup(<MatchesByRound games={[voided]} gameStates={{}} nameOf={nameOf} expiryDays={2} now={NOW} />);
+    expect(htmlVoided).toContain('Partita annullata · nuovo link in arrivo');
+    expect(htmlVoided).not.toContain('match-accept');
+    expect(htmlVoided).not.toContain('https://lichess.org/vvvvvvvv');
+  });
+});
+
+describe('buildLaunchMessage', () => {
+  const NOW = Date.UTC(2026, 10, 5, 12);
+  const settings = { token: '', days: 2, expiry: 2, rated: true, rules: { noRematch: true, noGiveTime: true, noClaimWin: false, noEarlyDraw: true } };
+
+  it('lists compact pairings and a single link to #/partite without Lichess URLs', () => {
+    const text = buildLaunchMessage({
+      round: '5',
+      matches: [
+        { white: 'anna', black: 'bruno', url: 'https://lichess.org/aaaaaaaa', scheduled: true, game: { round: '5', white: 'anna', black: 'bruno', url: 'https://lichess.org/aaaaaaaa', createdAt: NOW } },
+        { white: 'carla', black: 'dario', url: 'https://lichess.org/bbbbbbbb', scheduled: true, game: { round: '5', white: 'carla', black: 'dario', url: 'https://lichess.org/bbbbbbbb', createdAt: NOW } },
+        { white: 'elena', black: 'fabio', url: '', scheduled: true }, // not yet created: excluded
+      ],
+      byes: ['Giulia'],
+      config: defaultConfig,
+      settings,
+      templates: defaultConfig.messageTemplates,
+      nameOf,
+      matchesUrl: 'https://example.org/#/partite',
+      now: NOW,
+    });
+    expect(text).toContain('⚔️ *Turno 5: accoppiamenti*');
+    expect(text).toContain('1️⃣ *Anna* ⚪ vs *Bruno* ⚫\n2️⃣ *Carla* ⚪ vs *Dario* ⚫');
+    expect(text).not.toContain('Elena');
+    expect(text).not.toContain('https://lichess.org/');
+    expect(text).toContain('🏖️ Riposa in questo turno: *Giulia*');
+    expect(text).toContain('👉 https://example.org/#/partite');
+  });
+
+  it('drops the empty arrow line when no site URL or infoLink is available', () => {
+    const cfg = { ...defaultConfig, statusPhrases: { ...defaultConfig.statusPhrases, infoLink: undefined } };
+    const text = buildLaunchMessage({
+      round: '1',
+      matches: [{ white: 'anna', black: 'bruno', url: 'https://lichess.org/aaaaaaaa', scheduled: true, game: { round: '1', white: 'anna', black: 'bruno', url: 'https://lichess.org/aaaaaaaa', createdAt: NOW } }],
+      byes: [],
+      config: cfg,
+      settings,
+      templates: cfg.messageTemplates,
+      nameOf,
+      matchesUrl: '',
+      now: NOW,
+    });
+    expect(text).not.toContain('👉');
+    expect(text).not.toContain('Riposa');
   });
 });

@@ -672,6 +672,7 @@ export function PublicTournamentView({
               masterTag={masterTag}
               moved={movedGames}
               roundEndOf={(round) => roundEndOf(tournamentMeta, round)}
+              expiryDays={config.defaults.expiry}
               now={now}
             />
           )}

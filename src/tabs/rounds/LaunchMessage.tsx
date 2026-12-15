@@ -7,7 +7,80 @@ import { WhatsAppPreview } from '../../WhatsAppPreview';
 import { anecdoteForRound, anecdoteText } from '../../lib/masterAnecdotes';
 import { formatRoundEnd } from '../../lib/roundDeadline';
 
-// WhatsApp message that opens the round: one line per game with its Lichess link, plus who rests
+export interface LaunchMessageInput {
+  round: string;
+  matches: RoundMatch[];
+  byes: string[];
+  config: AppConfig;
+  settings: Settings;
+  templates: MessageTemplates;
+  nameOf: (handle: string) => string;
+  matchesUrl?: string;
+  roundEnd?: number;
+  carryOver?: HistoryGame[];
+  now?: number;
+}
+
+// Pure builder for the WhatsApp message that opens a round: pairings, expiry and a single link to
+// the site's Partite tab (where each player accepts their challenge)
+export function buildLaunchMessage({
+  round,
+  matches,
+  byes,
+  config,
+  settings,
+  templates,
+  nameOf,
+  matchesUrl = "",
+  roundEnd,
+  carryOver = [],
+  now,
+}: LaunchMessageInput): string {
+  const created = matches.filter((m) => m.url);
+  // The challenges expire counting from their creation, not from when this message is written
+  const expiryMs = roundDeadline(created.map((m) => m.game ?? {}), settings.expiry, now);
+  const common = {
+    round,
+    days: settings.days,
+    expiry: settings.expiry,
+    expiryDeadline: formatDeadline(expiryMs),
+    type: settings.rated ? config.typeLabels.rated : config.typeLabels.casual,
+    bye: byes.join(", "),
+    roundEnd: roundEnd !== undefined ? formatRoundEnd(roundEnd) : "",
+    games: carryOver.map((g) => `${nameOf(g.white)} – ${nameOf(g.black)} (Turno ${g.round})`).join(", "),
+    matchesUrl: matchesUrl || config.statusPhrases.infoLink || "",
+  };
+  const games = created.map((m, i) =>
+    fill(templates.game, {
+      ...common,
+      n: config.numberEmojis[i] ?? `${i + 1}.`,
+      white: nameOf(m.white),
+      black: nameOf(m.black),
+      url: m.url,
+    })
+  );
+  const footer = fill(templates.footer, common)
+    .split("\n")
+    .filter((line) => !/^👉\s*$/.test(line.trim()))
+    .join("\n");
+  return [
+    fill(templates.header, common),
+    games.join("\n"),
+    byes.length > 0 ? fill(templates.bye, common) : "",
+    roundEnd !== undefined && templates.roundEnd ? fill(templates.roundEnd, common) : "",
+    carryOver.length > 0 && templates.carryOver ? fill(templates.carryOver, common) : "",
+    footer,
+    // The anecdote about the master of the season that goes with this round
+    (() => {
+      const a = anecdoteForRound(config.tournament?.masterAnecdotes, round);
+      return a ? anecdoteText(a.n, a.anecdote) : "";
+    })(),
+  ]
+    .filter((part) => part.trim() !== "")
+    .join("\n\n");
+}
+
+// WhatsApp message that opens the round: pairings, expiry and a single link to #/partite
 export function LaunchMessage({
   round,
   matches,
@@ -33,42 +106,19 @@ export function LaunchMessage({
   carryOver?: HistoryGame[];
 }) {
   const created = matches.filter((m) => m.url);
-  // The challenges expire counting from their creation, not from when this message is written
-  const expiryMs = roundDeadline(created.map((m) => m.game ?? {}), settings.expiry);
-  const common = {
+  const matchesUrl = typeof window !== "undefined" ? `${window.location.origin}${window.location.pathname}#/partite` : "";
+  const generated = buildLaunchMessage({
     round,
-    days: settings.days,
-    expiry: settings.expiry,
-    expiryDeadline: formatDeadline(expiryMs),
-    type: settings.rated ? config.typeLabels.rated : config.typeLabels.casual,
-    bye: byes.join(", "),
-    roundEnd: roundEnd !== undefined ? formatRoundEnd(roundEnd) : "",
-    games: carryOver.map((g) => `${nameOf(g.white)} – ${nameOf(g.black)} (Turno ${g.round})`).join(", "),
-  };
-  const games = created.map((m, i) =>
-    fill(templates.game, {
-      ...common,
-      n: config.numberEmojis[i] ?? `${i + 1}.`,
-      white: nameOf(m.white),
-      black: nameOf(m.black),
-      url: m.url,
-    })
-  );
-  const generated = [
-    fill(templates.header, common),
-    ...games,
-    byes.length > 0 ? fill(templates.bye, common) : "",
-    roundEnd !== undefined && templates.roundEnd ? fill(templates.roundEnd, common) : "",
-    carryOver.length > 0 && templates.carryOver ? fill(templates.carryOver, common) : "",
-    fill(templates.footer, common),
-    // The anecdote about the master of the season that goes with this round
-    (() => {
-      const a = anecdoteForRound(config.tournament?.masterAnecdotes, round);
-      return a ? anecdoteText(a.n, a.anecdote) : "";
-    })(),
-  ]
-    .filter((part) => part.trim() !== "")
-    .join("\n\n");
+    matches,
+    byes,
+    config,
+    settings,
+    templates,
+    nameOf,
+    matchesUrl,
+    roundEnd,
+    carryOver,
+  });
 
   const [edited, setEdited] = useState<string | null>(null);
   useEffect(() => setEdited(null), [generated]);

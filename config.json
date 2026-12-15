@@ -35,10 +35,10 @@
       "8️⃣",
       "9️⃣"
     ],
-    "header": "⚔️ *Turno {round}: accoppiamenti e link*\n⏱️ {days} giorni a mossa · partite {type}",
-    "game": "{n} *{white}* ⚪ vs *{black}* ⚫\n🔗 {url}",
+    "header": "⚔️ *Turno {round}: accoppiamenti*\n⏱️ {days} giorni a mossa · partite {type}",
+    "game": "{n} *{white}* ⚪ vs *{black}* ⚫",
     "bye": "🏖️ Riposa in questo turno: *{bye}*",
-    "footer": "⏳ I link scadono {expiryDeadline}: aprite il vostro e accettate la sfida. Buone partite!",
+    "footer": "⏳ Sfide da accettare entro {expiryDeadline}:\n👉 {matchesUrl}",
     "roundEnd": "🗓️ Il turno si chiude {roundEnd}: chi non ha finito continua anche dopo",
     "carryOver": "♟️ Continuano dai turni precedenti: {games}"
   },
