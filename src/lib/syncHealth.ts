@@ -13,9 +13,10 @@ export interface SyncStatus {
   at?: string; // last run that went through
   errorAt?: string; // last run that did not
   error?: string;
-  // How many devices are subscribed to the notifications of the moves, and when they were counted:
-  // only the number, the subscriptions are anonymous (written by the runs with VAPID_PRIVATE_KEY)
+  // How many devices are subscribed to push notifications (moves and cronaca), and when they were
+  // counted: only the numbers, subscriptions are anonymous (written by runs with VAPID_PRIVATE_KEY)
   pushDevices?: number;
+  cronacaPushDevices?: number;
   pushDevicesAt?: string;
 }
 

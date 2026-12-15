@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { SeasonArchive } from '../types';
+import { Player, SeasonArchive } from '../types';
 import { ActivityEvent, ActivityKind, archivedSeasonActivity, FRAME_KINDS, HIGHLIGHT_KINDS, isNewSince, newsSince } from '../lib/activity';
 import { EloReport } from '../lib/tournamentElo';
 import { playerHref } from '../lib/routes';
 import { GameLink } from './GameRoute';
+import { PushToggle } from './PushToggle';
 
 interface TimelineProps {
   season: string;
@@ -12,6 +13,7 @@ interface TimelineProps {
   seasons: SeasonArchive[];
   elo?: EloReport;
   nameOf: (handle: string) => string;
+  players?: Player[];
 }
 
 const dayKey = (ms: number) => {
@@ -56,7 +58,7 @@ export function ActivityText({ event, nameOf }: { event: ActivityEvent; nameOf: 
 
 // Public "Cronaca": what happened in the tournament, newest first and by day, read from the games
 export function Timeline(props: TimelineProps) {
-  const { season, seasons, elo, nameOf, lastVisit } = props;
+  const { season, seasons, elo, nameOf, lastVisit, players = [] } = props;
   const archives = useMemo(() => [...seasons].sort((a, b) => b.archivedAt.localeCompare(a.archivedAt)), [seasons]);
   const [selected, setSelected] = useState<string>('current');
   const current = props.events;
@@ -74,19 +76,22 @@ export function Timeline(props: TimelineProps) {
 
   return (
     <div className="timeline">
-      {archives.length > 0 && (
-        <div className="filter-row">
-          <label htmlFor="timeline-season">Stagione</label>
-          <select id="timeline-season" className="filter-select" value={selected} onChange={(e) => setSelected(e.target.value)}>
-            <option value="current">{season}</option>
-            {archives.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.season}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <div className="filter-row">
+        {archives.length > 0 && (
+          <>
+            <label htmlFor="timeline-season">Stagione</label>
+            <select id="timeline-season" className="filter-select" value={selected} onChange={(e) => setSelected(e.target.value)}>
+              <option value="current">{season}</option>
+              {archives.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.season}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+        <PushToggle players={players} context="cronaca" />
+      </div>
 
       {fresh > 0 && (
         <p className="timeline-fresh" role="status">

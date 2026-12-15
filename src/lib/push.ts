@@ -11,10 +11,17 @@ import { savedSeenMoves, type SeenMoves } from './seenMoves';
 
 const STORE_KEY = 'scacchi-notifiche-mosse';
 
+export interface PushChannels {
+  moves: boolean;
+  cronaca: boolean;
+}
+
 export interface PushSetting {
   id: string; // the document's id: a random secret
   endpoint: string;
   skip: string; // Lichess handle whose games are not notified ('' = none)
+  moves: boolean; // move & result notifications (#/partite)
+  cronaca: boolean; // chronicle highlight notifications (#/cronaca)
 }
 
 export type PushSupport =
@@ -37,7 +44,11 @@ export function pushSupport(): PushSupport {
 export function savedSetting(): PushSetting | null {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? 'null');
-    return s && typeof s.id === 'string' && typeof s.endpoint === 'string' ? { id: s.id, endpoint: s.endpoint, skip: typeof s.skip === 'string' ? s.skip : '' } : null;
+    if (!s || typeof s.id !== 'string' || typeof s.endpoint !== 'string') return null;
+    // Older saved settings only had moves notifications
+    const moves = typeof s.moves === 'boolean' ? s.moves : true;
+    const cronaca = typeof s.cronaca === 'boolean' ? s.cronaca : false;
+    return { id: s.id, endpoint: s.endpoint, skip: typeof s.skip === 'string' ? s.skip : '', moves, cronaca };
   } catch {
     return null;
   }
@@ -64,7 +75,14 @@ const docName = (id: string) => `${DATABASE}/documents/tournaments/${TOURNAMENT_
 
 // The write of a subscription, as firestore.rules expects it. Separate, so the tests can send it to
 // the emulator.
-export function pushCommit(database: string, id: string, sub: { endpoint: string; p256dh: string; auth: string }, skip: string, seen?: SeenMoves | null) {
+export function pushCommit(
+  database: string,
+  id: string,
+  sub: { endpoint: string; p256dh: string; auth: string },
+  skip: string,
+  seen?: SeenMoves | null,
+  channels: PushChannels = { moves: true, cronaca: false }
+) {
   return {
     writes: [
       {
@@ -75,6 +93,8 @@ export function pushCommit(database: string, id: string, sub: { endpoint: string
             p256dh: { stringValue: sub.p256dh },
             auth: { stringValue: sub.auth },
             skip: { stringValue: skip.toLowerCase() },
+            moves: { booleanValue: channels.moves },
+            cronaca: { booleanValue: channels.cronaca },
             ...(seen ? { seen: seenValue(seen) } : {}),
           },
         },
@@ -114,12 +134,12 @@ export function subscriptionKeys(sub: PushSubscription) {
   return { endpoint: sub.endpoint, p256dh: json.keys?.p256dh ?? b64u(sub.getKey('p256dh')), auth: json.keys?.auth ?? b64u(sub.getKey('auth')) };
 }
 
-async function write(id: string, sub: PushSubscription, skip: string) {
+async function write(id: string, sub: PushSubscription, skip: string, channels: PushChannels) {
   const keys = subscriptionKeys(sub);
   const res = await fetch(`${DOCS}:commit?${KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(pushCommit(DATABASE, id, keys, skip)),
+    body: JSON.stringify(pushCommit(DATABASE, id, keys, skip, null, channels)),
     signal: AbortSignal.timeout(20000),
   });
   if (!res.ok) throw new Error(res.status === 403 ? 'Il sito non ha potuto registrare gli avvisi: riprova più tardi.' : `Firestore: HTTP ${res.status}`);
@@ -188,12 +208,12 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
-export async function enablePush(skip: string): Promise<PushSetting> {
+export async function enablePush(skip: string, channels: PushChannels = { moves: true, cronaca: false }): Promise<PushSetting> {
   const sub = await browserSubscription();
-  const setting = { id: savedSetting()?.id ?? randomId(), endpoint: sub.endpoint, skip };
-  await write(setting.id, sub, skip);
+  const setting: PushSetting = { id: savedSetting()?.id ?? randomId(), endpoint: sub.endpoint, skip, moves: channels.moves, cronaca: channels.cronaca };
+  await write(setting.id, sub, skip, channels);
   keep(setting);
-  await resendSeen();
+  if (channels.moves) await resendSeen();
   return setting;
 }
 
@@ -233,10 +253,10 @@ export async function refreshPush(): Promise<PushSetting | null> {
     return null;
   }
   if (sub.endpoint !== saved.endpoint) {
-    await write(saved.id, sub, saved.skip);
+    await write(saved.id, sub, saved.skip, { moves: saved.moves, cronaca: saved.cronaca });
     const next = { ...saved, endpoint: sub.endpoint };
     keep(next);
-    await resendSeen();
+    if (saved.moves) await resendSeen();
     return next;
   }
   return saved;

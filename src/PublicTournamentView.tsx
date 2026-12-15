@@ -688,6 +688,7 @@ export function PublicTournamentView({
             seasons={seasons}
             elo={elo}
             nameOf={nameOf}
+            players={players}
           />
         </section>
       )}
