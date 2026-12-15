@@ -565,6 +565,44 @@ export function staleLinksNotification(items, nameOf) {
   };
 }
 
+// ---- Fair play: Lichess account status (tosViolation / disabled) ----
+
+// Objective Lichess account flags among active participants (excluding players already withdrawn).
+// Each flag combination gets its own key so unchanged accounts never re-alert, while a later
+// escalation (e.g. tosViolation -> disabled) alerts once.
+export function flaggedAccountsOf(users, withdrawals = []) {
+  if (!Array.isArray(users) || users.length === 0) return [];
+  const left = new Set((withdrawals ?? []).map((w) => String(w?.handle ?? '').toLowerCase()).filter(Boolean));
+  const seen = new Set();
+  const out = [];
+  for (const u of users) {
+    const handle = String(u?.id || u?.username || '').toLowerCase();
+    if (!handle || seen.has(handle) || left.has(handle)) continue;
+    const tosViolation = u?.tosViolation === true;
+    const disabled = u?.disabled === true;
+    if (!tosViolation && !disabled) continue;
+    seen.add(handle);
+    const flags = `${tosViolation ? 'tos' : ''}${disabled ? 'closed' : ''}`;
+    out.push({ handle, tosViolation, disabled, key: `account|${handle}|${flags}` });
+  }
+  return out.sort((a, b) => a.handle.localeCompare(b.handle));
+}
+
+export function flaggedAccountsNotification(items, nameOf) {
+  const describe = (a) => {
+    const reasons = [];
+    if (a.tosViolation) reasons.push('violazione regole Lichess');
+    if (a.disabled) reasons.push('account chiuso');
+    return `${nameOf(a.handle)} (${reasons.join(', ')})`;
+  };
+  return {
+    title: items.length === 1 ? 'Fair play: account segnalato da Lichess' : `Fair play: ${items.length} account segnalati da Lichess`,
+    body: `${items.map(describe).join(', ')}. Verifica nell'area organizzatore.`,
+    hash: '#admin',
+    tag: 'fairplay',
+  };
+}
+
 // Sends the organizer's notice to their devices (send: as sendPush, 'sent' or 'gone', or throws). Returns
 // what to keep: the devices still subscribed (null: unchanged) and the keys told, the latest 100 (null: unchanged; the
 // notice is told when a device got it, or when none could, all gone; with only failures it is tried

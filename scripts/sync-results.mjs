@@ -11,11 +11,37 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fields } from './backup.mjs';
 import { needsAnalysis } from './analysis.mjs';
-import { chronicleNews, chronicleNotification, deadlineNotification, deliverOrganizerNotice, expiredRoundOf, expiryDaysOf, movesNews, notificationFor, organizerNews, overdueNotification, overdueOf, sameState, sendPush, staleLinksNotification, staleLinksOf, vapidKeys } from './push.mjs';
+import { chronicleNews, chronicleNotification, deadlineNotification, deliverOrganizerNotice, expiredRoundOf, expiryDaysOf, flaggedAccountsNotification, flaggedAccountsOf, movesNews, notificationFor, organizerNews, overdueNotification, overdueOf, sameState, sendPush, staleLinksNotification, staleLinksOf, vapidKeys } from './push.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TOURNAMENT_DOC_ID = 'scacchi-and-chill-official';
 const LICHESS_EXPORT = 'https://lichess.org/api/games/export/_ids?pgnInJson=false&lastFen=true&opening=true&division=true';
+const LICHESS_USERS = 'https://lichess.org/api/users';
+
+// Batch-reads Lichess profiles for active tournament participants (1 request, up to 300 handles)
+// to detect objective account-level fair-play flags (tosViolation / disabled). Returns null on
+// network/rate-limit errors so the sync run continues safely without erasing prior status.
+export async function fetchLichessUsers(handles) {
+  const clean = [...new Set((handles ?? []).map((h) => String(h).trim().toLowerCase()).filter(Boolean))].slice(0, 300);
+  if (clean.length === 0) return [];
+  try {
+    const res = await fetch(LICHESS_USERS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', Accept: 'application/json' },
+      body: clean.join(','),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) {
+      console.warn(`Controllo account Lichess non riuscito: HTTP ${res.status}`);
+      return null;
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : null;
+  } catch (e) {
+    console.warn(`Controllo account Lichess non riuscito: ${e.message}`);
+    return null;
+  }
+}
 
 // Plain JSON -> Firestore REST values (the inverse of backup.mjs `plain`)
 export function toValue(v) {
@@ -273,12 +299,26 @@ async function notify(base, token, vapid, tournament, watched, allGames, states,
   if (!sameState(prev, nextState)) await setDoc(base, token, 'private/push', nextState);
 }
 
+async function checkAccountStatus(base, token, tournament) {
+  const handles = (tournament?.players ?? []).map((p) => p?.handle).filter(Boolean);
+  const users = await fetchLichessUsers(handles);
+  if (users === null) return [];
+  const flagged = flaggedAccountsOf(users, tournament?.withdrawals ?? []);
+  const stored = flagged.map(({ handle, tosViolation, disabled }) => ({ handle, tosViolation, disabled }));
+  const prev = (await getDoc(base, token, 'private/accountStatus'))?.flagged ?? [];
+  if (JSON.stringify(prev) !== JSON.stringify(stored)) {
+    await setDoc(base, token, 'private/accountStatus', { at: new Date().toISOString(), flagged: stored });
+  }
+  return flagged;
+}
+
 // The organizer's notifications, to their devices (private/organizerPush, written by the organizer area),
 // each told once (the keys in private/deadlinePush); a device the push service calls gone is taken off:
 // - Turni con scadenza (scripts/push.mjs expiredRoundOf): a round past its end, the next to create
 // - Partite troppo lunghe (overdueOf): the games newly past the days allowed, in one notification
 // - Sfide da rifare (staleLinksOf): challenges expired without being accepted, games voided by Lichess
-async function notifyOrganizer(base, token, vapid, tournament, games, states) {
+// - Fair play (flaggedAccountsOf): participant accounts marked tosViolation or disabled on Lichess
+async function notifyOrganizer(base, token, vapid, tournament, games, states, flaggedAccounts = []) {
   const now = Date.now();
   const item = expiredRoundOf(tournament, games, states, now, gameIdOf);
   const overdue = overdueOf(tournament, games, states, now, gameIdOf);
@@ -287,7 +327,7 @@ async function notifyOrganizer(base, token, vapid, tournament, games, states) {
   const awaiting = games.some((g) => g.url && !g.decision && !g.lichess && !states[gameIdOf(g.url)]);
   const expiry = awaiting ? expiryDaysOf(await getDoc(base, token, 'private/organizer'), defaultExpiry()) : 1;
   const stale = staleLinksOf(games, states, expiry, now, gameIdOf);
-  if (!item && overdue.length === 0 && stale.length === 0) return;
+  if (!item && overdue.length === 0 && stale.length === 0 && flaggedAccounts.length === 0) return;
   let told = (await getDoc(base, token, 'private/deadlinePush'))?.told ?? [];
   const nameOf = namesOf(tournament);
   const deliveries = [];
@@ -300,6 +340,14 @@ async function notifyOrganizer(base, token, vapid, tournament, games, states) {
   const freshLinks = stale.filter((o) => !told.includes(o.key));
   if (freshLinks.length > 0) {
     deliveries.push({ news: { keys: freshLinks.map((o) => o.key) }, payload: staleLinksNotification(freshLinks, nameOf), what: `${freshLinks.length} sfide da rifare` });
+  }
+  const freshFlags = flaggedAccounts.filter((f) => !told.includes(f.key));
+  if (freshFlags.length > 0) {
+    deliveries.push({
+      news: { keys: freshFlags.map((f) => f.key) },
+      payload: flaggedAccountsNotification(freshFlags, nameOf),
+      what: `${freshFlags.length} account segnalati da Lichess`,
+    });
   }
   if (deliveries.length === 0) return;
   let subs = (await getDoc(base, token, 'private/organizerPush'))?.subscriptions ?? [];
@@ -394,12 +442,13 @@ async function run(base, token) {
   const prevPush = vapid ? await getDoc(base, token, 'private/push') : null;
   const pushIds = vapid ? watched.filter((g) => !prevPush?.games?.[g.id]?.final).map((g) => g.id) : [];
   const ids = [...new Set([...targets.map((g) => gameIdOf(g.url)), ...pushIds])];
+  const flaggedAccounts = await checkAccountStatus(base, token, tournament);
   if (ids.length === 0) {
     console.log('Tutte le partite con un link hanno già il risultato salvato.');
     // Seed/evaluate Cronaca even before Round 1 starts or after organizer-only decisions/withdrawals
     if (vapid) {
       await notify(base, token, vapid, tournament, watched, all, {}, prevPush);
-      await notifyOrganizer(base, token, vapid, tournament, all, {});
+      await notifyOrganizer(base, token, vapid, tournament, all, {}, flaggedAccounts);
     }
     return all;
   }
@@ -415,7 +464,7 @@ async function run(base, token) {
   console.log(`Partite da controllare: ${targets.length}; aggiornate: ${saved}; concluse ora: ${finished}.`);
   if (vapid) {
     await notify(base, token, vapid, tournament, watched, all, states, prevPush);
-    await notifyOrganizer(base, token, vapid, tournament, all, states);
+    await notifyOrganizer(base, token, vapid, tournament, all, states, flaggedAccounts);
   } else console.log('Manca il secret VAPID_PRIVATE_KEY: nessuna notifica (vedi il README).');
   // The games as they are now saved: a game finished in this run waits for its analysis
   return all.map((g) => {

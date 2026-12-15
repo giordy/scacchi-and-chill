@@ -3,6 +3,19 @@ import { extractGameId } from './utils';
 import { byRound, stateOf } from './games';
 import { playersOnBoard } from './tournamentElo';
 
+export interface FlaggedAccount {
+  handle: string;
+  tosViolation: boolean;
+  disabled: boolean;
+}
+
+// Active participants whose Lichess account is marked tosViolation or disabled, excluding players
+// who have already withdrawn or been excluded from the tournament.
+export function openFlaggedAccounts(flagged: FlaggedAccount[], withdrawals: { handle: string }[]): FlaggedAccount[] {
+  const left = new Set(withdrawals.map((w) => w.handle.toLowerCase()));
+  return flagged.filter((a) => (a.tosViolation || a.disabled) && !left.has(a.handle.toLowerCase()));
+}
+
 export interface CheatCase {
   id: string; // Lichess game id
   url: string;

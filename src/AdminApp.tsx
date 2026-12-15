@@ -26,10 +26,11 @@ import { WhatsAppTab } from './tabs/WhatsAppTab';
 import { applyWithdrawals } from './lib/withdrawals';
 import { AlertsPanel } from './components/AdminAlerts';
 import { adminAlerts } from './lib/adminAlerts';
+import type { FlaggedAccount } from './lib/fairPlay';
 import { AdminLogin } from './views/AdminLogin';
 import { AdminConsole, AdminTab, isAdminTab } from './views/AdminConsole';
 import { useNameOf } from './components/Names';
-import { migrateDecisionNotes, saveTournamentFullToFirebase } from './firebaseService';
+import { migrateDecisionNotes, saveTournamentFullToFirebase, subscribeToFlaggedAccounts } from './firebaseService';
 import { errorMessage } from './lib/utils';
 import { usePledges } from './hooks/usePledges';
 import { pledgeKeys, pledgeStatus, rulesVersion, samePledgeKeys } from './lib/pledges';
@@ -200,6 +201,12 @@ export default function AdminApp({ config, setConfig, history, setHistory, games
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const [flaggedAccounts, setFlaggedAccounts] = useState<FlaggedAccount[]>([]);
+  useEffect(() => {
+    if (!admin.isAuthenticated) return;
+    return subscribeToFlaggedAccounts(setFlaggedAccounts);
+  }, [admin.isAuthenticated]);
+
   // The organizer's alerts, behind the 🔔 of the header (lib/adminAlerts.ts): what is left to do
   const alerts = gamesLoaded
     ? adminAlerts({
@@ -212,6 +219,7 @@ export default function AdminApp({ config, setConfig, history, setHistory, games
         syncHealth,
         withdrawals: config.tournament?.withdrawals ?? [],
         fairPlaySeen: organizer.fairPlaySeen ?? [],
+        flaggedAccounts,
         now: Date.now(),
       })
     : [];

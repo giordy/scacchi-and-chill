@@ -222,6 +222,85 @@ export function dayStart(day: string): number | undefined {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : undefined;
 }
 
+// Minimum real choices in both the baseline and recent windows before comparing a player against
+// their own history (below this, random variation dominates).
+export const MIN_BASELINE_CHOICES = 15;
+
+export interface BaselineComparison {
+  status: 'insufficient' | 'steady' | 'jump';
+  mode: 'before-period' | 'earlier-seasons' | 'recent-split';
+  before: MatchSummary;
+  recent: MatchSummary;
+  beforeGames: number;
+  recentGames: number;
+  // Percentage-point shift (recent - before); NaN when either window has 0 positions/choices
+  deltaChoice: number;
+  deltaMatch: number;
+}
+
+// Compares a player's recent engine-match rate against their own earlier games:
+// - with a date filter (`since`): compares games from `since` on vs games before `since`;
+// - with a season filter (`season`): compares that season vs all earlier games of the player;
+// - without filters: splits the player's chronological history into an earlier half and recent half.
+// Marks 'jump' only when both windows have >= MIN_BASELINE_CHOICES and the recent 95% Wilson lower
+// bound sits strictly above the baseline 95% Wilson upper bound (indicator, never proof).
+export function baselineShift(
+  player: string,
+  allGames: EngineMatchGame[],
+  fromMove: number,
+  opts: { season?: string; since?: number } = {}
+): BaselineComparison {
+  const key = player.toLowerCase();
+  const mine = allGames
+    .filter((g) => g.finished && (g.white.toLowerCase() === key || g.black.toLowerCase() === key))
+    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+
+  let mode: BaselineComparison['mode'];
+  let beforeList: EngineMatchGame[];
+  let recentList: EngineMatchGame[];
+
+  if (opts.since !== undefined) {
+    mode = 'before-period';
+    const scoped = opts.season ? mine.filter((g) => g.season === opts.season) : mine;
+    beforeList = scoped.filter((g) => g.at < opts.since!);
+    recentList = scoped.filter((g) => g.at >= opts.since!);
+  } else if (opts.season) {
+    mode = 'earlier-seasons';
+    recentList = mine.filter((g) => g.season === opts.season);
+    const earliest = recentList.length > 0 ? recentList[0].at : Infinity;
+    beforeList = mine.filter((g) => g.season !== opts.season && g.at < earliest);
+  } else {
+    mode = 'recent-split';
+    const split = Math.floor(mine.length / 2);
+    beforeList = mine.slice(0, split);
+    recentList = mine.slice(split);
+  }
+
+  const movesOf = (list: EngineMatchGame[]) => gamesOf(player, list, fromMove).flatMap((g) => g.moves);
+  const before = summarize(movesOf(beforeList), fromMove);
+  const recent = summarize(movesOf(recentList), fromMove);
+  const deltaChoice = pct(recent.choiceTop1, recent.choices) - pct(before.choiceTop1, before.choices);
+  const deltaMatch = pct(recent.top1, recent.positions) - pct(before.top1, before.positions);
+
+  let status: BaselineComparison['status'] = 'insufficient';
+  if (before.choices >= MIN_BASELINE_CHOICES && recent.choices >= MIN_BASELINE_CHOICES) {
+    const [, beforeHigh] = wilson(before.choiceTop1, before.choices);
+    const [recentLow] = wilson(recent.choiceTop1, recent.choices);
+    status = recentLow > beforeHigh ? 'jump' : 'steady';
+  }
+
+  return {
+    status,
+    mode,
+    before,
+    recent,
+    beforeGames: beforeList.length,
+    recentGames: recentList.length,
+    deltaChoice,
+    deltaMatch,
+  };
+}
+
 // Where the organizer starts the analysis: GitHub, Actions, "Run workflow"
 export const FAIR_PLAY_WORKFLOW_URL = 'https://github.com/giordy/scacchi-and-chill/actions/workflows/fair-play.yml';
 
