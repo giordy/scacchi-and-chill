@@ -39,7 +39,7 @@ Chiudere la stagione archivia classifica, premi e partite in forma compatta, sal
 
 ## Sincronizzazione automatica dei risultati
 Il workflow `sync-results.yml` (ogni 10 minuti con il cron esterno descritto sotto) legge da Lichess le partite non ancora concluse su Firestore e ne salva lo stato, come fa l'area organizzatore quando si apre. Per scrivere serve un account di servizio del progetto Firebase; senza, il workflow non fa nulla. Si configura una volta:
-1. Google Cloud Console, progetto di Firebase → **IAM e amministrazione → Account di servizio** → crea un account (per esempio `sync-risultati`) con il ruolo **Utente Cloud Datastore** (e, se vuoi che anche `firestore.rules` venga pubblicato in automatico dal workflow `deploy-firestore-rules.yml` ogni volta che cambia, aggiungi il ruolo **Amministratore regole Firebase** / `roles/firebaserules.admin`).
+1. Google Cloud Console, progetto di Firebase → **IAM e amministrazione → Account di servizio** → crea un account (per esempio `sync-risultati`) con il ruolo **Utente Cloud Datastore** (e, se vuoi che anche `firestore.rules` venga pubblicato in automatico dal workflow `deploy-firestore-rules.yml` ogni volta che cambia, aggiungi i ruoli **Amministratore regole Firebase** / `roles/firebaserules.admin` e **Utente Service Usage** / `roles/serviceusage.serviceUsageConsumer`).
 2. Nell'account → **Chiavi → Aggiungi chiave → JSON**: si scarica un file.
 3. GitHub, repository → **Settings → Secrets and variables → Actions** → nuovo secret `FIREBASE_SERVICE_ACCOUNT` con tutto il contenuto del file. Poi il file va cancellato dal computer.
 4. **Actions → Sincronizza risultati → Run workflow** per provarlo: nel log, quante partite ha aggiornato.
