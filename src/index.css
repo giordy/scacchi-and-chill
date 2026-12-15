@@ -1541,6 +1541,18 @@ a.match-action.match-accept:hover {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
 }
 
+.match-card.is-waiting .match-meta {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.match-card.is-waiting .match-meta-text {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  flex: 1 1 160px;
+}
+
 /* "Momenti" beside the ✨ only where the card has room for it (large phones, tablets); with a
    mouse, the title of the button says it */
 .match-action-label {
