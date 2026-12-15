@@ -33,6 +33,7 @@ import {
 import { cleanDecision } from "./lib/decisions";
 import type { SyncStatus } from "./lib/syncHealth";
 import { EngineMatchGame, EngineMatchIndex, parseIndex, parseSeasonGames } from "./lib/engineMatch";
+import type { FlaggedAccount } from "./lib/fairPlay";
 
 const firebaseConfig = {
   apiKey: firebaseConfigRaw.apiKey,
@@ -257,6 +258,29 @@ export function subscribeToSyncStatus(onUpdate: (status: SyncStatus | null) => v
       });
     },
     (err) => console.warn("Lettura dello stato della sincronizzazione automatica non riuscita:", err)
+  );
+}
+
+// Objective Lichess account flags (tosViolation / disabled) written privately by sync-results.mjs
+// to private/accountStatus. Admin-only, never public.
+export function subscribeToFlaggedAccounts(onUpdate: (accounts: FlaggedAccount[]) => void): () => void {
+  return onSnapshot(
+    doc(db, "tournaments", TOURNAMENT_DOC_ID, "private", "accountStatus"),
+    (snap) => {
+      if (!snap.exists()) return onUpdate([]);
+      const raw = snap.data()?.flagged;
+      if (!Array.isArray(raw)) return onUpdate([]);
+      const list: FlaggedAccount[] = raw
+        .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && typeof (x as Record<string, unknown>).handle === "string")
+        .map((x) => ({
+          handle: String(x.handle),
+          tosViolation: x.tosViolation === true,
+          disabled: x.disabled === true,
+        }))
+        .filter((x) => x.tosViolation || x.disabled);
+      onUpdate(list);
+    },
+    (err) => console.warn("Lettura stato account Lichess non riuscita:", err)
   );
 }
 

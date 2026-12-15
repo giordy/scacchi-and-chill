@@ -6,7 +6,7 @@
 // saved in the tournament (their links live on one device: shown in Turni, where they can be saved),
 // and the steps between two seasons (a guide, not a problem: SeasonChecklistPanel).
 import { HistoryGame, LichessExportGame, ScheduledMatch, TournamentMeta, Withdrawal } from '../types';
-import { CheatCase, cheatCases } from './fairPlay';
+import { CheatCase, cheatCases, FlaggedAccount, openFlaggedAccounts } from './fairPlay';
 import { OverdueGame, overdueGames } from './overdue';
 import { StaleLink, staleLinks } from './relink';
 import { ExpiredRound, expiredRound } from './roundDeadline';
@@ -18,6 +18,7 @@ export type AdminAlert =
   | { kind: 'token'; check: TokenCheck }
   | { kind: 'sync'; health: Extract<SyncHealth, { kind: 'stale' }> }
   | { kind: 'fairPlay'; cases: CheatCase[] }
+  | { kind: 'accountFlag'; accounts: FlaggedAccount[] }
   | { kind: 'staleLinks'; links: StaleLink[] }
   | { kind: 'overdue'; games: OverdueGame[] }
   | { kind: 'round'; expired: ExpiredRound };
@@ -25,7 +26,7 @@ export type AdminAlert =
 // Urgent: something does not work (no new round, no results) or the rules ask the organizer to act.
 // A token that still works and expires soon is not urgent yet
 export const isUrgent = (a: AdminAlert) =>
-  (a.kind === 'token' && a.check.kind !== 'expiring') || a.kind === 'sync' || a.kind === 'fairPlay';
+  (a.kind === 'token' && a.check.kind !== 'expiring') || a.kind === 'sync' || a.kind === 'fairPlay' || a.kind === 'accountFlag';
 // A round waiting for its last games is news, nothing to do: listed, not counted
 export const isInfo = (a: AdminAlert) => a.kind === 'round' && !!a.expired.waitReason;
 
@@ -39,6 +40,7 @@ export interface AlertsInput {
   syncHealth: SyncHealth | null;
   withdrawals: Withdrawal[];
   fairPlaySeen: string[]; // first cases already acknowledged
+  flaggedAccounts?: FlaggedAccount[]; // objective Lichess tosViolation/disabled flags (private/accountStatus)
   now: number;
 }
 
@@ -57,6 +59,8 @@ export function adminAlerts(input: AlertsInput): AdminAlert[] {
   if (input.syncHealth?.kind === 'stale') out.push({ kind: 'sync', health: input.syncHealth });
   const cases = openCheatCases(history, gameStates, input.withdrawals, input.fairPlaySeen);
   if (cases.length > 0) out.push({ kind: 'fairPlay', cases });
+  const flagged = openFlaggedAccounts(input.flaggedAccounts ?? [], input.withdrawals);
+  if (flagged.length > 0) out.push({ kind: 'accountFlag', accounts: flagged });
   const links = staleLinks(history, gameStates, input.expiryDays, now);
   if (links.length > 0) out.push({ kind: 'staleLinks', links });
   const late = overdueGames(meta, history, gameStates, now);

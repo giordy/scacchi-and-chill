@@ -116,6 +116,33 @@ function AlertBody({
       );
     case 'fairPlay':
       return <FairPlayAlert cases={a.cases} seen={actions.fairPlaySeen} onSeen={actions.onFairPlaySeen} nameOf={nameOf} awardsBan={meta?.fairPlayAwardsBan} />;
+    case 'accountFlag': {
+      const describe = (acc: { handle: string; tosViolation: boolean; disabled: boolean }) => {
+        const parts: string[] = [];
+        if (acc.tosViolation) parts.push('contrassegnato per violazione delle regole');
+        if (acc.disabled) parts.push('account chiuso');
+        return parts.join(', ');
+      };
+      return (
+        <>
+          ⚠️{' '}
+          <strong>
+            {a.accounts.length === 1 ? 'Account segnalato da Lichess:' : `${a.accounts.length} account segnalati da Lichess:`}
+          </strong>
+          <ul>
+            {a.accounts.map((acc) => (
+              <li key={acc.handle}>
+                <a href={`https://lichess.org/@/${encodeURIComponent(acc.handle)}`} target="_blank" rel="noopener noreferrer">
+                  {nameOf(acc.handle)}
+                </a>{' '}
+                ({describe(acc)})
+              </li>
+            ))}
+          </ul>
+          Verifica su Lichess e, se confermato, registra l'esclusione in Giocatori.
+        </>
+      );
+    }
     case 'staleLinks':
       return (
         <>

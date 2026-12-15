@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { readEngineMatch } from '../../firebaseService';
 import {
+  baselineShift,
   EngineMatchGame,
   EngineMatchIndex,
   FAIR_PLAY_WORKFLOW_URL,
@@ -95,6 +96,10 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
   const mine = useMemo(() => (player ? gamesOf(player, shown, fromMove) : []), [player, shown, fromMove]);
   const open = mine.find((g) => g.game.id === gameId);
   const verdict = useMemo(() => (player ? assess(player, shown, index) : null), [player, shown, index]);
+  const baseline = useMemo(
+    () => (player ? baselineShift(player, games, fromMove, { season: season || undefined, since: sinceMs }) : null),
+    [player, games, fromMove, season, sinceMs]
+  );
   // For the Lichess message: every finished game of the player, and the same seasons before the period
   const allMine = useMemo(() => (player ? gamesOf(player, filterGames(games, {}), fromMove) : []), [player, games, fromMove]);
   const before = useMemo(() => {
@@ -219,6 +224,27 @@ export function FairPlayAnalysis({ index, games, title }: { index: EngineMatchIn
           {verdict && (
             <p className="note note-sm">
               <strong>Indicazione: {VERDICT_TEXT[verdict.verdict].title.toLowerCase()}.</strong> {VERDICT_TEXT[verdict.verdict].advice}
+            </p>
+          )}
+          {baseline && (
+            <p className="note note-sm">
+              <strong>Confronto con il proprio storico:</strong>{' '}
+              {baseline.status === 'insufficient' ? (
+                'dati insufficienti per confrontare le partite recenti con quelle precedenti.'
+              ) : baseline.status === 'jump' ? (
+                <>
+                  salto netto nelle scelte vere rispetto alle proprie partite precedenti (
+                  {percent(baseline.before.choiceTop1, baseline.before.choices)} →{' '}
+                  {percent(baseline.recent.choiceTop1, baseline.recent.choices)}, +{f0(baseline.deltaChoice)} punti). Indizio da
+                  verificare sulle singole partite, non una prova.
+                </>
+              ) : (
+                <>
+                  in linea con le proprie partite precedenti (
+                  {percent(baseline.before.choiceTop1, baseline.before.choices)} →{' '}
+                  {percent(baseline.recent.choiceTop1, baseline.recent.choices)} sulle scelte vere).
+                </>
+              )}
             </p>
           )}
           <div className="table-responsive">
