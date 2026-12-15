@@ -169,7 +169,7 @@ export function BulletinSection({
             <p className="note note-13">
               {tails.length === 1
                 ? `In fondo, in breve, la coda del Turno ${tails[0]}. Quando finiscono le sue partite esce da qui, e il messaggio di fine turno lo trovi nel Turno ${tails[0]}.`
-                : `In fondo, in breve, la coda dei Turni ${[...tails].reverse().join(" e ")}. Ognuno esce da qui quando finiscono le sue partite, e il suo messaggio di fine turno lo trovi nel turno stesso.`}
+                : `In fondo, in breve, la coda dei Turni ${(() => { const ord = [...tails].reverse(); return `${ord.slice(0, -1).join(", ")} e ${ord[ord.length - 1]}`; })()}. Ognuno esce da qui quando finiscono le sue partite, e il suo messaggio di fine turno lo trovi nel turno stesso.`}
             </p>
           )}
 
