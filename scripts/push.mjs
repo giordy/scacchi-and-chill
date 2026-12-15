@@ -203,9 +203,10 @@ export function chronicleNews(tournament, games, states, prev, idOf) {
 
   // Fair-play disqualified players (status === 'cheat' on a game, when fairPlayAwardsBan is enabled)
   // keep their standings points but cannot win the season title (matching outForFairPlay / scudettoContenders).
+  // Read from raw `games` before replacement renaming so a substitute never inherits a cheating ban.
   const banned = new Set();
   if (tournament?.fairPlayAwardsBan !== false) {
-    for (const g of effectiveGames) {
+    for (const g of games) {
       const id = idOf?.(g.url);
       const s = (id && states?.[id]) || g.lichess;
       if (s?.status === 'cheat' && (s.winner === 'white' || s.winner === 'black')) {
