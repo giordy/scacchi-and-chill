@@ -139,7 +139,9 @@ function AlertBody({
               </li>
             ))}
           </ul>
-          Verifica su Lichess e, se confermato, registra l'esclusione in Giocatori.
+          {a.accounts.some((acc) => acc.disabled)
+            ? "Verifica su Lichess: se l'account è chiuso (o in caso di recidiva), registra l'esclusione in Giocatori secondo il regolamento."
+            : "Verifica su Lichess e valuta il da farsi secondo il regolamento (l'esclusione scatta se l'account è chiuso o in caso di recidiva)."}
         </>
       );
     }
