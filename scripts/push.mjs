@@ -311,7 +311,8 @@ export function staleLinksOf(games, states, expiryDays, now, idOf) {
       if (s && UNPLAYED.has(s.status)) return [{ ...item, kind: 'void' }];
       if (s) return [];
       const created = Number(g.createdAt) > 0 ? Number(g.createdAt) : now;
-      return now > created + expiryDays * DAY_MS ? [{ ...item, kind: 'expired' }] : [];
+      const end = Number(g.expiresAt) > 0 ? Number(g.expiresAt) : created + expiryDays * DAY_MS;
+      return now > end ? [{ ...item, kind: 'expired' }] : [];
     })
     .sort((a, b) => byRound(a.round, b.round));
 }
