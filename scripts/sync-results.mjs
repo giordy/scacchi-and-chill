@@ -225,10 +225,10 @@ const namesOf = (tournament) => {
   return (h) => names.get(String(h).toLowerCase()) ?? h;
 };
 
-async function notify(base, token, vapid, tournament, games, states, prev) {
+async function notify(base, token, vapid, tournament, watched, allGames, states, prev) {
   const nameOf = namesOf(tournament);
-  const { news, state } = movesNews(games, states, prev);
-  const chronicle = chronicleNews(tournament, games, states, prev, gameIdOf);
+  const { news, state } = movesNews(watched, states, prev);
+  const chronicle = chronicleNews(tournament, allGames, states, prev, gameIdOf);
   const cronacaPayload = chronicleNotification(chronicle.events, nameOf);
   if (news.length > 0 || cronacaPayload) {
     const subs = (await listDocs(base, token, 'pushSubscriptions')).slice(0, MAX_SUBSCRIPTIONS);
@@ -396,8 +396,11 @@ async function run(base, token) {
   const ids = [...new Set([...targets.map((g) => gameIdOf(g.url)), ...pushIds])];
   if (ids.length === 0) {
     console.log('Tutte le partite con un link hanno già il risultato salvato.');
-    // A round can be past its end with every game over
-    if (vapid) await notifyOrganizer(base, token, vapid, tournament, all, {});
+    // Seed/evaluate Cronaca even before Round 1 starts or after organizer-only decisions/withdrawals
+    if (vapid) {
+      await notify(base, token, vapid, tournament, watched, all, {}, prevPush);
+      await notifyOrganizer(base, token, vapid, tournament, all, {});
+    }
     return all;
   }
   const states = await readLichess(ids);
@@ -411,7 +414,7 @@ async function run(base, token) {
   const finished = targets.filter((g) => isFinal(states[gameIdOf(g.url)])).length;
   console.log(`Partite da controllare: ${targets.length}; aggiornate: ${saved}; concluse ora: ${finished}.`);
   if (vapid) {
-    await notify(base, token, vapid, tournament, watched, states, prevPush);
+    await notify(base, token, vapid, tournament, watched, all, states, prevPush);
     await notifyOrganizer(base, token, vapid, tournament, all, states);
   } else console.log('Manca il secret VAPID_PRIVATE_KEY: nessuna notifica (vedi il README).');
   // The games as they are now saved: a game finished in this run waits for its analysis
