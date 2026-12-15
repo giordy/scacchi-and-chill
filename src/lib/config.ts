@@ -81,29 +81,10 @@ export function validateAndNormalizeConfig(cfg: RawJson): AppConfig {
   if (!sm) fail('"statusMessage" is missing in config.json.');
 
   const smHeader = sm.header || sm.titoli;
-  const smOngoing = sm.ongoing || sm.inCorso;
-  const smWin = sm.win || sm.vittoria;
-  const smDraw = sm.draw || sm.patta;
-  const smAborted = sm.aborted || sm.annullata;
-  const smPending = sm.pending || sm.daIniziare;
-  const smFooter = sm.footer || sm.riepilogo;
   const smClosingRaw = sm.closing !== undefined ? sm.closing : sm.chiusura;
   const smClosing = Array.isArray(smClosingRaw) ? smClosingRaw.filter(isText) : [];
 
   if (!isTextList(smHeader)) fail('"statusMessage.header" must be a non-empty list of texts.');
-  if (!isTextList(smOngoing)) fail('"statusMessage.ongoing" must be a non-empty list of texts.');
-  if (!isTextList(smWin)) fail('"statusMessage.win" must be a non-empty list of texts.');
-  if (!isTextList(smDraw)) fail('"statusMessage.draw" must be a non-empty list of texts.');
-  if (!isTextList(smAborted)) fail('"statusMessage.aborted" must be a non-empty list of texts.');
-  if (!isTextList(smPending)) fail('"statusMessage.pending" must be a non-empty list of texts.');
-  if (!isTextList(smFooter)) fail('"statusMessage.footer" must be a non-empty list of texts.');
-
-  const upsetRaw = sm.upset || sm.colpaccio;
-  const upset = Array.isArray(upsetRaw) && isTextList(upsetRaw) ? upsetRaw : undefined;
-  const upsetDrawRaw = sm.upsetDraw || sm.colpaccioPatta;
-  const upsetDraw = Array.isArray(upsetDrawRaw) && isTextList(upsetDrawRaw) ? upsetDrawRaw : undefined;
-  const summitRaw = sm.summit || sm.scontroAlVertice;
-  const summit = Array.isArray(summitRaw) && isTextList(summitRaw) ? summitRaw : undefined;
 
   const roundEndHeaderRaw = sm.roundEndHeader || sm.fineTurnoTitoli;
   const roundEndHeader = Array.isArray(roundEndHeaderRaw) && isTextList(roundEndHeaderRaw) ? roundEndHeaderRaw : undefined;
@@ -156,17 +137,8 @@ export function validateAndNormalizeConfig(cfg: RawJson): AppConfig {
     numberEmojis,
     statusPhrases: {
       header: smHeader,
-      ongoing: smOngoing,
-      win: smWin,
-      draw: smDraw,
-      aborted: smAborted,
-      pending: smPending,
-      footer: smFooter,
-      closing: smClosing,
-      upset,
-      upsetDraw,
-      summit,
       roundEndHeader,
+      closing: smClosing,
       infoLine,
       infoLink,
     },

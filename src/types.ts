@@ -120,17 +120,8 @@ export interface TypeLabels {
 
 export interface StatusPhrases {
   header: string[];
-  ongoing: string[];
-  win: string[];
-  draw: string[];
-  aborted: string[];
-  pending: string[];
-  footer: string[];
-  closing?: string[];
-  upset?: string[]; // colpaccio line under a win
-  upsetDraw?: string[]; // colpaccio line under a draw
-  summit?: string[]; // scontro al vertice line under the players
   roundEndHeader?: string[];
+  closing?: string[];
   infoLine?: string;
   infoLink?: string;
   [key: string]: string | string[] | undefined;

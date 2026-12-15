@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chasersLine, leaderLine, pillsburyLine, scudettoLine, roundDeadline, roundSummary, standingsBlock, studySearchUrl } from '../bulletin';
+import { chasersLine, leaderLine, pillsburyLine, scudettoLine, roundDeadline, roundSummary, studySearchUrl } from '../bulletin';
 import { PillsburyRace, Trend } from '../pillsbury';
 import { PlayerStanding } from '../standings';
 
@@ -19,6 +19,8 @@ describe('roundSummary', () => {
   it('omits zero parts and uses the singular', () => {
     expect(roundSummary({ finished: 3, ongoing: 1, pending: 0 })).toBe('3 finite · 1 in corso');
     expect(roundSummary({ finished: 1, ongoing: 0, pending: 2 })).toBe('1 finita · 2 da avviare');
+    expect(roundSummary({ finished: 1, ongoing: 0, pending: 0, aborted: 1 })).toBe('1 finita · 1 annullata');
+    expect(roundSummary({ finished: 0, ongoing: 0, pending: 0, aborted: 2 })).toBe('2 annullate');
     expect(roundSummary({ finished: 0, ongoing: 0, pending: 0 })).toBe('');
   });
 });
@@ -80,45 +82,18 @@ describe('chasersLine', () => {
   it('names one chaser, up to three tied chasers, or counts more than three', () => {
     expect(chasersLine([s('Anna', 3.5), s('Bruno', 2.5), s('Carla', 1)])).toBe('Segue Bruno a 2½.');
     expect(chasersLine([s('Anna', 3.5), s('Bruno', 2.5), s('Carla', 2.5), s('Dario', 1)])).toBe('Seguono Bruno e Carla a 2½.');
+    expect(chasersLine([s('Anna', 3), s('Bruno', 2), s('Carla', 2), s('Dario', 2)])).toBe('Seguono Bruno, Carla e Dario a 2.');
     expect(chasersLine([s('Anna', 3), s('B', 2), s('C', 2), s('D', 2), s('E', 2)])).toBe('Seguono in 4 a 2.');
   });
 
-  it('is empty when nobody behind the leader has points', () => {
+  it('includes a runner-up level on points when tiebreak separates first place', () => {
+    expect(chasersLine([s('Anna', 3, 5, 3), s('Bruno', 3, 2, 3), s('Carla', 2)])).toBe('Segue Bruno a 3.');
+  });
+
+  it('is empty when nobody behind the leader has points or everyone shares first', () => {
     expect(chasersLine([s('Anna', 1), s('Bruno', 0)])).toBe('');
+    expect(chasersLine([s('Anna', 2, 1, 2), s('Bruno', 2, 1, 2)])).toBe('');
     expect(chasersLine([s('Anna', 0)])).toBe('');
-  });
-});
-
-describe('standingsBlock', () => {
-  const s = (name: string, points: number, played: number, sb = 0, won = 0): PlayerStanding => ({
-    handle: name.toLowerCase(),
-    name,
-    played,
-    won,
-    drawn: 0,
-    lost: 0,
-    points,
-    sb,
-  });
-
-  it('lists every player with shared places and half points', () => {
-    expect(standingsBlock([s('Carla', 2, 2, 1, 2), s('Anna', 1.5, 2, 1, 1), s('Bruno', 1.5, 2, 1, 1), s('Dario', 0, 2)], '2')).toBe(
-      ['📈 *Classifica dopo il Turno 2*', '1. Carla – 2 punti', '2. Anna – 1½ punti', '2. Bruno – 1½ punti', '4. Dario – 0 punti'].join('\n')
-    );
-  });
-
-  it('is empty before the first game', () => {
-    expect(standingsBlock([s('Anna', 0, 0), s('Bruno', 0, 0)], '1')).toBe('');
-  });
-
-  it('crowns the reigning champions (co-champions too)', () => {
-    const out = standingsBlock([s('Carla', 2, 2, 1, 2), s('Anna', 1, 2), s('Bruno', 0, 2)], '3', ['anna', 'carla']).split('\n');
-    expect(out.slice(1)).toEqual(['1. Carla 👑 – 2 punti', '2. Anna 👑 – 1 punto', '3. Bruno – 0 punti']);
-  });
-
-  it('puts the medal by who holds the Trofeo Pillsbury, after the crown', () => {
-    const out = standingsBlock([s('Carla', 2, 2, 1, 2), s('Anna', 1, 2), s('Bruno', 0, 2)], '3', ['carla'], ['carla', 'bruno']).split('\n');
-    expect(out.slice(1)).toEqual(['1. Carla 👑 🏅 – 2 punti', '2. Anna – 1 punto', '3. Bruno 🏅 – 0 punti']);
   });
 });
 

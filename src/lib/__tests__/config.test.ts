@@ -52,8 +52,8 @@ describe('validateAndNormalizeConfig', () => {
 
   it('rejects an empty list of status phrases', () => {
     const cfg = base();
-    cfg.statusMessage.win = [];
-    expect(() => validateAndNormalizeConfig(cfg)).toThrow('"statusMessage.win"');
+    cfg.statusMessage.header = [];
+    expect(() => validateAndNormalizeConfig(cfg)).toThrow('"statusMessage.header"');
   });
 
   it('accepts the Italian field names', () => {
@@ -69,14 +69,8 @@ describe('validateAndNormalizeConfig', () => {
       messaggioNuovoTurno: { ...rm, nomeSfida: 'Giornata {round}', numeriEmoji: ['1️⃣'] },
       messaggioStatoPartite: {
         titoli: sm.header,
-        inCorso: sm.ongoing,
-        vittoria: sm.win,
-        patta: sm.draw,
-        annullata: sm.aborted,
-        daIniziare: sm.pending,
-        riepilogo: sm.footer,
+        fineTurnoTitoli: sm.roundEndHeader,
         chiusura: ['Ciao'],
-        colpaccio: ['Colpaccio!'],
       },
       calendario: [{ round: '1', white: 'a', black: 'b' }],
     });
@@ -85,7 +79,7 @@ describe('validateAndNormalizeConfig', () => {
     expect(cfg.challengeName).toBe('Giornata {round}');
     expect(cfg.numberEmojis).toEqual(['1️⃣']);
     expect(cfg.statusPhrases.closing).toEqual(['Ciao']);
-    expect(cfg.statusPhrases.upset).toEqual(['Colpaccio!']);
+    expect(cfg.statusPhrases.roundEndHeader).toEqual(sm.roundEndHeader);
     expect(cfg.schedule).toEqual([{ round: '1', white: 'a', black: 'b' }]);
   });
 

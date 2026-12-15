@@ -235,4 +235,73 @@ describe('buildBulletin: deadlines and phrases', () => {
     expect(b.isComplete).toBe(true);
     expect(b.text).toContain('🥇 In testa Bruno con 1 punto.\nSeguono Elena e Fabio a ½.');
   });
+
+  it('computes the pending deadline only from pending games, not already finished ones', () => {
+    // Finished game was created 1.5 days ago (would expire in 12h); pending game was recreated now (expires in 2d)
+    const games: HistoryGame[] = [
+      { round: '4', white: 'anna', black: 'bruno', url: url('aaaaaaaa'), createdAt: NOW - 36 * 3600e3, lichess: finished('aaaaaaaa', 'white') },
+      { round: '4', white: 'carla', black: 'dario', url: url('bbbbbbbb'), createdAt: NOW },
+    ];
+    const b = buildBulletin({ round: '4', games, states: {}, history: games, config, expiryDays: 2, now: NOW, random: first });
+    // NOW is Thursday 5/11 12:00 UTC (13:00 Rome): +2 days is Saturday 7/11 at 13:00, not Friday 6/11
+    expect(b.text).toMatch(/⏳ \*Da accettare entro sabato 0?7\/11 alle 13:00:\* Carla–Dario/);
+  });
+
+  it('keeps the round open on void games and counts them in the summary', () => {
+    const games: HistoryGame[] = [
+      { round: '4', white: 'anna', black: 'bruno', url: url('aaaaaaaa') },
+      { round: '4', white: 'carla', black: 'dario', url: url('bbbbbbbb') },
+    ];
+    const states: Record<string, LichessExportGame> = {
+      aaaaaaaa: finished('aaaaaaaa', 'white'),
+      bbbbbbbb: { id: 'bbbbbbbb', status: 'aborted' },
+    };
+    const b = buildBulletin({ round: '4', games, states, history: games, config, expiryDays: 2, now: NOW, random: first });
+    expect(b.isComplete).toBe(false);
+    expect(b.text).toContain('1 finita · 1 annullata');
+    expect(b.text).toContain('🚫 *Carla* – *Dario*: partita annullata');
+    expect(b.text).not.toContain('Da accettare');
+  });
+
+  it('handles edge cases: empty round, missing URL, all 0-0 with later games, season end with fair-play ban, closing and no link', () => {
+    // Empty round
+    const empty = buildBulletin({ round: '1', games: [], states: {}, history: [], config, expiryDays: 2, now: NOW, random: first });
+    expect(empty.isComplete).toBe(false);
+    expect(empty.text).toContain('📊 *Aggiornamento Turno 1*');
+
+    // Pending game without a Lichess URL does not log "undefined" in details
+    const unlinked: HistoryGame[] = [{ round: '1', white: 'anna', black: 'bruno', url: '' }];
+    expect(buildBulletin({ round: '1', games: unlinked, states: {}, history: unlinked, config, expiryDays: 2, now: NOW, random: first }).details[0]).toContain('senza link');
+
+    // All 0-0 round with a later round's finished game: no orphan laterNote when nobody has points
+    const r1: HistoryGame[] = [{ round: '1', white: 'anna', black: 'bruno', url: url('aaaaaaaa'), decision: { result: '0-0', at: NOW } }];
+    const r2: HistoryGame[] = [{ round: '2', white: 'carla', black: 'dario', url: url('bbbbbbbb'), decision: { result: '0-0', at: NOW } }];
+    const view = applyWithdrawals([...r1, ...r2], []);
+    const zero = buildBulletin({ round: '1', games: view.slice(0, 1), states: {}, history: view, config, expiryDays: 2, now: NOW, random: first });
+    expect(zero.isComplete).toBe(true);
+    expect(zero.text).not.toContain('Turno 2');
+
+    // Season end with fair-play ban disqualifying the top scorer: Scudetto goes to the next contender, no chasers line
+    const schedule = [{ round: '1', white: 'anna', black: 'bruno' }, { round: '1', white: 'carla', black: 'dario' }];
+    const finalGames: HistoryGame[] = [
+      { round: '1', white: 'anna', black: 'bruno', url: url('cccccccc') },
+      { round: '1', white: 'carla', black: 'dario', url: url('dddddddd') },
+    ];
+    const finalStates: Record<string, LichessExportGame> = {
+      cccccccc: { id: 'cccccccc', status: 'cheat', winner: 'black' }, // anna cheated -> banned
+      dddddddd: finished('dddddddd', 'white'), // carla wins
+    };
+    const bannedCfg: AppConfig = {
+      ...config,
+      schedule,
+      tournament: { title: 'T', season: 'S', description: '', masterName: 'Capablanca', fairPlayAwardsBan: true },
+      statusPhrases: { ...config.statusPhrases, closing: ['Alla prossima!'], infoLine: undefined },
+    };
+    const seasonEnd = buildBulletin({ round: '1', games: finalGames, states: finalStates, history: finalGames, config: bannedCfg, expiryDays: 2, now: NOW, random: first });
+    expect(seasonEnd.isComplete).toBe(true);
+    expect(seasonEnd.text).toContain('🏆 *Scudetto Capablanca* a Bruno e Carla, a pari merito con 1 punto');
+    expect(seasonEnd.text).not.toContain('Segue');
+    expect(seasonEnd.text).not.toContain('Seguono');
+    expect(seasonEnd.text).toMatch(/Alla prossima!$/);
+  });
 });

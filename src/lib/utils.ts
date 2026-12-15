@@ -45,17 +45,6 @@ export const HOW_DRAW: Record<string, string> = {
   stalemate: "per stallo",
 };
 
-// Cleans a filled phrase: empty brackets, double spaces, blank lines, and the space an empty
-// variable leaves before a colon or comma ("Patta {details}: …" without details)
-export const tidy = (t: string) =>
-  t
-    .replace(/\(\s*\)/g, "")
-    .replace(/[ \t]+/g, " ")
-    .replace(/ ([:,])/g, "$1")
-    .replace(/ ?\n ?/g, "\n")
-    .replace(/\n+/g, "\n")
-    .trim();
-
 // Lichess hides up to this many of the latest half-moves of an ongoing game (anti-cheat)
 export const HIDDEN_PLIES = 3;
 

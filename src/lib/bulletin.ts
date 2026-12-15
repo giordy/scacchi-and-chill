@@ -1,5 +1,5 @@
 import { AppConfig, HistoryGame, LichessExportGame, ScheduledMatch, SeasonArchive } from '../types';
-import { computeStandings, leadersOf, leaderText, PlayerStanding, pointsText, seasonStarted, sharedRanks } from './standings';
+import { computeStandings, leadersOf, leaderText, PlayerStanding, pointsText } from './standings';
 import { scudettoTitle } from './masterOpening';
 import { extractGameId, fill, formatDeadline, getApproxMoves, HIDDEN_PLIES } from './utils';
 import { gamePhase, GamePhase } from './phase';
@@ -25,11 +25,12 @@ export function roundDeadline(games: { createdAt?: number }[], expiryDays: numbe
 }
 
 // "3 finite · 1 in corso": only the non-zero parts, with the right singular
-export function roundSummary(count: { finished: number; ongoing: number; pending: number }): string {
+export function roundSummary(count: { finished: number; ongoing: number; pending: number; aborted?: number }): string {
   const parts: string[] = [];
   if (count.finished > 0) parts.push(`${count.finished} ${count.finished === 1 ? 'finita' : 'finite'}`);
   if (count.ongoing > 0) parts.push(`${count.ongoing} in corso`);
   if (count.pending > 0) parts.push(`${count.pending} da avviare`);
+  if (count.aborted && count.aborted > 0) parts.push(`${count.aborted} ${count.aborted === 1 ? 'annullata' : 'annullate'}`);
   return parts.join(' · ');
 }
 
@@ -62,22 +63,6 @@ export function scudettoLine(standings: PlayerStanding[], trophy: string): strin
   const names = leaders.map((l) => l.name);
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0];
   return `🏆 *${trophy}* a ${who}, ${names.length > 1 ? 'a pari merito ' : ''}con ${pointsText(leaders[0].points)}`;
-}
-
-// At the end of a round: the whole table, compact, with the places shared as on the site
-//   📈 *Classifica dopo il Turno 2*
-//   1. Carla – 2 punti
-//   2. Anna 👑 – 1½ punti
-// The crown marks the reigning champion(s), the medal who holds the Trofeo Pillsbury (lower-case
-// handles), as in the site's table: only here, once per round, not on every game line.
-// laterNote: the games of later rounds already in the table (laterGamesNote), said beside the title
-export function standingsBlock(standings: PlayerStanding[], round: string, champions: string[] = [], pillsbury: string[] = [], laterNote = ''): string {
-  if (!seasonStarted(standings)) return '';
-  const ranks = sharedRanks(standings);
-  const marks = (s: PlayerStanding) =>
-    (champions.includes(s.handle.toLowerCase()) ? ' 👑' : '') + (pillsbury.includes(s.handle.toLowerCase()) ? ` ${PILLSBURY_EMOJI}` : '');
-  const rows = standings.map((s, i) => `${ranks[i]}. ${s.name}${marks(s)} – ${pointsText(s.points)}`);
-  return [`📈 *Classifica dopo il Turno ${round}*${laterNote ? ` (${laterNote})` : ''}`, ...rows].join('\n');
 }
 
 // With overlapping rounds the table at the end of a round already counts the games of a later round
@@ -256,17 +241,16 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
   const nameOf = nameFrom(config.players);
   const idToHandle = (id?: string) =>
     config.players.find((p) => p.handle.toLowerCase() === String(id ?? "").toLowerCase())?.handle;
-  const count = { finished: 0, ongoing: 0, pending: 0 };
+  const count = { finished: 0, ongoing: 0, pending: 0, aborted: 0 };
   const detailsList: string[] = [];
   const toAccept: string[] = []; // games whose challenge is still to accept, "Anna–Bruno"
+  const toAcceptDeadlines: number[] = [];
 
   const pickFor = phrasePicker(config.statusPhrases, random);
 
   // Each challenge expires on its own (a link recreated later has a later deadline); the one written
-  // under the games is the earliest of those still open, or the round's when none was created yet
+  // under the games is the earliest of those still to accept
   const deadlineOf = (g: HistoryGame) => roundDeadline([g], expiryDays, now);
-  const openDeadlines = games.map(deadlineOf).filter((d) => d >= now);
-  const deadlineMs = openDeadlines.length > 0 ? Math.min(...openDeadlines) : roundDeadline(games, expiryDays, now);
 
   // Saved results plus the fresh ones, for the standings
   const allStates: Record<string, LichessExportGame> = { ...storedStates(history), ...states };
@@ -291,11 +275,15 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
 
     if (!s) {
       count.pending++;
-      const linkExpired = now > deadlineOf(g);
-      if (!linkExpired) toAccept.push(`${nameOf(white)}–${nameOf(black)}`);
+      const gameDeadline = deadlineOf(g);
+      const linkExpired = now > gameDeadline;
+      if (!linkExpired) {
+        toAccept.push(`${nameOf(white)}–${nameOf(black)}`);
+        toAcceptDeadlines.push(gameDeadline);
+      }
       weeklyLines.push(linkExpired ? `🔁 ${pair}: link scaduto` : `⏳ ${pair}: da avviare`);
       finalLines.push(`${prefix}${pair}`);
-      detailsList.push(`${i + 1}. ${id}: non ancora trovata su Lichess (sfida non ancora accettata)`);
+      detailsList.push(`${i + 1}. ${id || "senza link"}: non ancora trovata su Lichess (sfida non ancora accettata)`);
     } else if (s.status === "created" || s.status === "started") {
       count.ongoing++;
       // Lichess shows ongoing games 3 plies late (anti-cheat): approximate moves and phase only
@@ -324,9 +312,10 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
       finalLines.push(`${prefix}${pair} *(${result})*\n   ⚖️ deciso dall'organizzatore`);
       detailsList.push(`${i + 1}. ${id || "senza link"}: risultato deciso dall'organizzatore`);
     } else if (isVoid(s)) {
+      count.aborted++;
       weeklyLines.push(`🚫 ${pair}: partita annullata`);
       finalLines.push(`${prefix}${pair}: partita annullata`);
-      detailsList.push(`${i + 1}. ${id}: stato ${s.status}`);
+      detailsList.push(`${i + 1}. ${id || "senza link"}: stato ${s.status}`);
     } else {
       count.finished++;
       const moves = fullMovesOf(s);
@@ -377,7 +366,7 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
     leaderBlock = [
       leader,
       !isSeasonEnd ? chasersLine(standings) : "",
-      laterNote ? `_(${laterNote})_` : "",
+      leader && laterNote ? `_(${laterNote})_` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -388,7 +377,8 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
     }
   }
 
-  // The challenges still to accept, with their one deadline
+  // The challenges still to accept, with their earliest deadline
+  const deadlineMs = toAcceptDeadlines.length > 0 ? Math.min(...toAcceptDeadlines) : roundDeadline(games, expiryDays, now);
   const reminder =
     toAccept.length > 0 ? `⏳ *Da accettare entro ${formatDeadline(deadlineMs)}:* ${toAccept.join(", ")}` : "";
 
