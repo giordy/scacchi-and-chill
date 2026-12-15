@@ -191,6 +191,13 @@ describe('MatchesByRound', () => {
     expect(htmlVoided).toContain('Partita annullata · nuovo link in arrivo');
     expect(htmlVoided).not.toContain('match-accept');
     expect(htmlVoided).not.toContain('https://lichess.org/vvvvvvvv');
+
+    // Organizer extended challenge expiry beyond the site default (e.g. 5 days instead of 2)
+    const extended: HistoryGame = { round: '2', white: 'anna', black: 'bruno', url: 'https://lichess.org/xxxxxxxx', createdAt: NOW - 3 * DAY, expiresAt: NOW + 2 * DAY };
+    const htmlExtended = renderToStaticMarkup(<MatchesByRound games={[extended]} gameStates={{}} nameOf={nameOf} expiryDays={2} now={NOW} />);
+    expect(htmlExtended).toContain('match-accept');
+    expect(htmlExtended).toContain('https://lichess.org/xxxxxxxx');
+    expect(htmlExtended).not.toContain('Link scaduto');
   });
 });
 

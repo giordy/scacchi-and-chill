@@ -40,6 +40,7 @@ export function gameFromDoc(data: Record<string, unknown>): HistoryGame | null {
     black: String(data.black),
     url: String(data.url || ''),
     createdAt: Number(data.createdAt) || undefined,
+    ...(Number(data.expiresAt) > 0 ? { expiresAt: Number(data.expiresAt) } : {}),
     lichess: (data.lichess as HistoryGame['lichess']) || undefined,
     ...(data.analysis ? { analysis: data.analysis as HistoryGame['analysis'] } : {}),
     ...(cleanDecision(data.decision) ? { decision: cleanDecision(data.decision) } : {}),

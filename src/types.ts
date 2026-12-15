@@ -15,6 +15,8 @@ export interface HistoryGame {
   black: string;
   url: string;
   createdAt?: number;
+  // Exact challenge expiry (ms), written when the challenge is created with the organizer's settings.expiry
+  expiresAt?: number;
   // Stato della partita su Lichess, salvato in Firestore dal pulsante "Sincronizza"
   lichess?: LichessExportGame;
   // The result the organizer decided, in place of Lichess' (lib/decisions.ts)
