@@ -4052,11 +4052,205 @@
       "white": "scarsoforteh"
     },
     {
+      "analysis": {
+        "at": "2026-12-15T09:02:34.433Z",
+        "best": [
+          {
+            "after": 93,
+            "color": "white",
+            "fen": "2kr3r/1ppqbppp/p1bp1n2/8/3BPP2/2N2B2/PPP1Q1PP/R4RK1 w - - 5 13",
+            "gap": 15,
+            "move": {
+              "capture": "n",
+              "piece": "b",
+              "to": "f6"
+            },
+            "ply": 25,
+            "san": "Bxf6",
+            "uci": "d4f6"
+          }
+        ],
+        "chances": [],
+        "curve": [
+          53,
+          53,
+          52,
+          52,
+          57,
+          56,
+          56,
+          57,
+          62,
+          60,
+          61,
+          62,
+          63,
+          61,
+          61,
+          56,
+          56,
+          56,
+          59,
+          59,
+          63,
+          59,
+          65,
+          60,
+          93,
+          93,
+          94,
+          93,
+          94,
+          93,
+          94,
+          93,
+          94,
+          93,
+          95,
+          95,
+          97,
+          97,
+          97,
+          97,
+          97,
+          96,
+          96,
+          96,
+          98,
+          96,
+          97,
+          97,
+          97,
+          97,
+          97,
+          97,
+          98,
+          98,
+          98,
+          97,
+          97,
+          97,
+          97,
+          97,
+          97,
+          96,
+          97,
+          97,
+          97,
+          97,
+          97,
+          97,
+          97,
+          98,
+          98,
+          98,
+          98,
+          98,
+          100,
+          100,
+          100,
+          100
+        ],
+        "engine": "Stockfish 19",
+        "finish": {
+          "color": "white",
+          "fen": "8/1pN1k3/1P2PR2/p1b4r/P1p2P1p/2P3pP/6P1/3R3K w - - 3 39",
+          "move": {
+            "check": true,
+            "piece": "r",
+            "to": "f7"
+          },
+          "ply": 77,
+          "san": "Rf7#",
+          "uci": "f6f7"
+        },
+        "id": "WE7I79YK",
+        "missed": [],
+        "nodes": 600000,
+        "phases": {
+          "end": 56,
+          "middle": 22
+        },
+        "promotions": [],
+        "swings": 1,
+        "turns": [
+          {
+            "after": 7,
+            "before": 40,
+            "bestMove": {
+              "castle": true,
+              "piece": "k",
+              "to": "g8"
+            },
+            "bestSan": "O-O",
+            "bestUci": "e8g8",
+            "color": "black",
+            "fen": "r3k2r/1ppqbppp/p1bp1n2/8/3BPP2/2N2B2/PPP1Q1PP/R4RK1 b kq - 4 12",
+            "move": {
+              "castle": true,
+              "piece": "k",
+              "to": "c8"
+            },
+            "ply": 24,
+            "reply": {
+              "capture": "n",
+              "piece": "b",
+              "played": true,
+              "san": "Bxf6",
+              "to": "f6"
+            },
+            "san": "O-O-O",
+            "uci": "e8c8"
+          }
+        ],
+        "v": 5
+      },
       "black": "fsgach",
       "createdAt": 1797145043935,
       "lichess": {
+        "createdAt": 1797189239799,
+        "daysPerTurn": 2,
+        "division": {
+          "end": 56,
+          "middle": 22
+        },
         "id": "WE7I79YK",
-        "status": "started"
+        "lastFen": "8/1pN1kR2/1P2P3/p1b4r/P1p2P1p/2P3pP/6P1/3R3K b - - 4 1",
+        "lastMove": "f6f7",
+        "lastMoveAt": 1797325009721,
+        "moves": "e4 e5 Nf3 d6 d4 exd4 Nxd4 Bd7 Nc3 a6 Be3 Be7 Be2 Nc6 O-O Nf6 f4 Nxd4 Bxd4 Bc6 Bf3 Qd7 Qe2 O-O-O Bxf6 Kb8 Bg4 Qe8 Bd4 f6 a4 Qf7 b4 h5 Bh3 g6 b5 Bd7 Bxd7 Rxd7 Rfd1 a5 b6 c5 Bxc5 dxc5 Rxd7 c4 Kh1 Qe6 Qd1 Kc8 Rc7+ Kb8 Qd7 Qxd7 Rxd7 Bc5 Nd5 g5 Rf7 g4 c3 h4 Rxf6 g3 h3 Kc8 e5 Kd7 Rd1 Ke8 e6 Rh5 Nc7+ Ke7 Rf7#",
+        "opening": {
+          "eco": "C41",
+          "name": "Philidor Defense: Exchange Variation",
+          "ply": 7
+        },
+        "perf": "correspondence",
+        "players": {
+          "black": {
+            "provisional": true,
+            "rating": 1619,
+            "ratingDiff": -52,
+            "user": {
+              "id": "fsgach",
+              "name": "fsgach"
+            }
+          },
+          "white": {
+            "provisional": true,
+            "rating": 1767,
+            "ratingDiff": 51,
+            "user": {
+              "id": "drake097",
+              "name": "drake097"
+            }
+          }
+        },
+        "rated": true,
+        "source": "friend",
+        "speed": "correspondence",
+        "status": "mate",
+        "variant": "standard",
+        "winner": "white"
       },
       "round": "5",
       "url": "https://lichess.org/game/WE7I79YK",
