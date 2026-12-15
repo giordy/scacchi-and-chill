@@ -67,9 +67,9 @@ export function buildLaunchMessage({
     fill(templates.header, common),
     games.join("\n"),
     byes.length > 0 ? fill(templates.bye, common) : "",
+    footer,
     roundEnd !== undefined && templates.roundEnd ? fill(templates.roundEnd, common) : "",
     carryOver.length > 0 && templates.carryOver ? fill(templates.carryOver, common) : "",
-    footer,
     // The anecdote about the master of the season that goes with this round
     (() => {
       const a = anecdoteForRound(config.tournament?.masterAnecdotes, round);
