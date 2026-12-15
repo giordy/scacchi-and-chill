@@ -149,17 +149,18 @@ export function chronicleNews(tournament, games, states, prev, idOf) {
   for (const r of allRounds) {
     const scheduled = schedule.filter((m) => String(m.round) === r);
     const created = effectiveGames.filter((g) => String(g.round) === r && (g.url || g.decision || g.lichess?.status === 'forfeit'));
-    if (created.length > 0) startedRounds.push(r);
-    let doneCount = 0;
+    const realCreated = created.filter((g) => g.lichess?.status !== 'forfeit');
+    if (realCreated.length > 0) startedRounds.push(r);
+    let realDoneCount = 0;
     for (const g of created) {
       const out = scoredOutcome(g, states, idOf);
       if (out) {
-        doneCount++;
+        if (g.lichess?.status !== 'forfeit') realDoneCount++;
         finished.push({ round: r, white: lower(g.white), black: lower(g.black), result: out.result, at: out.at, key: `${r}|${lower(g.white)}|${lower(g.black)}` });
       }
     }
-    const expected = scheduled.length > 0 ? scheduled.length : created.length;
-    if (expected > 0 && created.length >= expected && doneCount === created.length) endedRounds.push(r);
+    const expected = scheduled.length > 0 ? scheduled.length : realCreated.length;
+    if (expected > 0 && realCreated.length >= expected && realDoneCount === realCreated.length) endedRounds.push(r);
   }
 
   // Standings with tournament tiebreaks (points, Sonneborn-Berger, wins)
