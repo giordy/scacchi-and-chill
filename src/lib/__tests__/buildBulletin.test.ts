@@ -41,42 +41,42 @@ describe('buildBulletin', () => {
         players: { white: { rating: 1400 }, black: { rating: 1600 } },
       }),
     };
+    const siteUrl = 'https://example.org/';
     const matchesUrl = 'https://example.org/#/partite';
-    const b = buildBulletin({ round: '2', games, states, history: games, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)], matchesUrl });
+    const b = buildBulletin({ round: '2', games, states, history: games, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)], siteUrl, matchesUrl });
     expect(b.isComplete).toBe(false);
-    // where to follow the games, just above the site
-    expect(b.text).toContain(`📡 Le partite in corso: ${matchesUrl}\n\n${defaultConfig.statusPhrases.infoLine}`);
-    expect(b.text).toContain('📊 *Aggiornamento Turno 2*');
-    expect(b.text).toContain('*Anna* ⚪ vs *Bruno* ⚫\nDa avviare ⏳');
+    // single link to the site's Partite tab (no duplicate infoLine)
+    expect(b.text).toContain(`🌐 Partite live, mosse e classifica: ${matchesUrl}`);
+    expect(b.text).not.toContain(defaultConfig.statusPhrases.infoLine!);
+    expect(b.text).toContain('📊 *Aggiornamento Turno 2*\n1 finita · 1 in corso · 1 da avviare');
+    expect(b.text).toContain('⏳ *Anna* – *Bruno*: da avviare');
     // the deadline once, under the games, with the games still to accept
     expect(b.text).toMatch(/⏳ \*Da accettare entro \w+ \d+\/\d+ alle \d\d:\d\d:\* Anna–Bruno/);
     expect(b.text.match(/alle \d\d:\d\d/g)).toHaveLength(1);
-    // the site, also during the round
-    expect(b.text).toContain(defaultConfig.statusPhrases.infoLine!);
-    expect(b.text).toContain('In corso ♟️ (più di 20 mosse, nel mediogioco)');
-    expect(b.text).toContain('Finita! Ha vinto Elena col bianco per abbandono in 30 mosse *(1-0)* 🎉\n♟️ Apertura: Caro-Kann Defense: Campomanes Attack');
-    // The colpaccio waits for the bulletin of the round's end: not in the updates
+    expect(b.text).toContain('♟️ *Carla* – *Dario*\n   più di 20 mosse, nel mediogioco');
+    expect(b.text).toContain('✅ *Elena* – *Fabio* *(1-0)*');
+    // Openings and colpacci are not in the weekly update
+    expect(b.text).not.toContain('Caro-Kann');
     expect(b.text).not.toContain('Colpaccio');
     const end = games.slice(2); // the round with only Elena–Fabio: finished
-    const e = buildBulletin({ round: '2', games: end, states, history: end, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)], matchesUrl });
+    const e = buildBulletin({ round: '2', games: end, states, history: end, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)], siteUrl, matchesUrl });
     expect(e.isComplete).toBe(true);
-    // nothing left to follow at the round's end
-    expect(e.text).not.toContain('Le partite in corso');
-    expect(e.text).toContain('🎉\n♟️ Apertura: Caro-Kann Defense: Campomanes Attack\n💥 Colpaccio di Elena, contro un avversario sulla carta più forte');
+    // round-end points to the site home (full standings, replay, key moments)
+    expect(e.text).toContain(`🌐 Classifica completa, replay e momenti chiave: ${siteUrl}`);
+    expect(e.text).not.toContain('Partite live');
+    expect(e.text).toContain('1. *Elena* – *Fabio* *(1-0)*\n   💥 Colpaccio di Elena');
     // A draw against him, once he is 400 points ahead, is a colpaccio too
     const draw = { ...states, ffffffff: { ...states.ffffffff, status: 'draw', winner: undefined } };
     const d = buildBulletin({ round: '2', games: end, states: draw, history: end, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(12)] });
-    expect(d.text).toContain('🛡️ Colpaccio di patta: Elena ferma Fabio');
+    expect(d.text).toContain('   🛡️ Colpaccio di patta: Elena');
     // Without past seasons everyone is at 1500: no colpaccio
     expect(buildBulletin({ round: '2', games: end, states, history: end, config, expiryDays: 2, now: NOW, random: first }).text).not.toContain('Colpaccio');
-    expect(b.text).toContain('📋 *1 finita · 1 in corso · 1 da avviare*');
-    // one 📊 only, in the header: the summary has its own
     expect(b.text.match(/📊/g)).toHaveLength(1);
     expect(b.details).toHaveLength(3);
     expect(b.details[1]).toContain('fase Lichess=middlegame');
   });
 
-  it('closes a round with results, leader and studies', () => {
+  it('closes a round with compact results, leader, chasers and no studies appendix', () => {
     // Round 1 gives Anna and Carla a win each: they meet in round 2, too early for a summit
     const r1: HistoryGame[] = [
       { round: '1', white: 'anna', black: 'bruno', url: url('a1a1a1a1'), lichess: finished('a1a1a1a1', 'white') },
@@ -94,14 +94,15 @@ describe('buildBulletin', () => {
     const b = buildBulletin({ round: '2', games: r2, states, history: [...r1, ...r2], config, expiryDays: 2, now: NOW, random: first });
     expect(b.isComplete).toBe(true);
     expect(b.text).toContain('🏁 *Turno 2 concluso!*');
+    expect(b.text).toContain('1. *Anna* – *Carla* *(0-1)*\n2. *Bruno* – *Elena* *(½-½)*');
     expect(b.text).not.toContain('Scontro al vertice');
-    expect(b.text).toContain('🥇 In testa Carla con 2 punti.');
-    // the table after the round takes the place of the summary, which would repeat the header
-    expect(b.text).toContain('📈 *Classifica dopo il Turno 2*\n1. Carla – 2 punti\n');
+    expect(b.text).toContain('🥇 In testa Carla con 2 punti.\nSeguono Anna e Elena a 1.');
+    // Full standings table and Lichess study links live on the site now
+    expect(b.text).not.toContain('📈 *Classifica');
+    expect(b.text).not.toContain('Studi consigliati');
+    expect(b.text).not.toContain('Owen+Defense');
     expect(b.text).not.toContain('📊');
     expect(b.text).not.toContain('Da accettare');
-    expect(b.text).toContain('Owen+Defense');
-    expect(b.text).toContain('📚 *Studi consigliati per le aperture del turno:*\n• Owen Defense:');
     expect(b.text).toContain(defaultConfig.statusPhrases.infoLine!);
   });
 
@@ -114,15 +115,15 @@ describe('buildBulletin', () => {
       { handle: 'dario', name: 'Dario', at: '', played: 8, total: 14, mode: 'forfeit', forfeits: [{ round: '3', white: 'carla', black: 'dario' }] },
     ]);
     const b = buildBulletin({ round: '3', games: view, states: {}, history: view, config, expiryDays: 2, now: NOW, random: first });
-    expect(b.text).toContain('Finita! Ha vinto Bruno col nero per abbandono'); // not asked to Lichess again
-    expect(b.text).toContain('Carla porta a casa il punto col bianco a tavolino *(1-0)*');
+    expect(b.text).toContain('1. *Anna* – *Bruno* *(0-1)*');
+    expect(b.text).toContain('2. *Carla* – *Dario* *(1-0)*');
     expect(b.isComplete).toBe(true);
   });
 
   it('says when an unaccepted link expired', () => {
     const games: HistoryGame[] = [{ round: '4', white: 'anna', black: 'bruno', url: url('eeeeeeee'), createdAt: NOW - 3 * 86400e3 }];
     const b = buildBulletin({ round: '4', games, states: {}, history: games, config, expiryDays: 2, now: NOW, random: first });
-    expect(b.text).toContain('Link scaduto: la sfida va ricreata 🔁');
+    expect(b.text).toContain('🔁 *Anna* – *Bruno*: link scaduto');
   });
 
   it('says until when the round goes on, with the Turni con scadenza (NOW is Thursday 5 November)', () => {
@@ -173,76 +174,30 @@ describe('buildBulletin: deadlines and phrases', () => {
     expect(b.text).toContain('*Da accettare entro');
     expect(b.text).toContain(':* Anna–Bruno, Carla–Dario');
     expect(b.text).not.toContain('Elena–Fabio');
-    // before the summary of the round
-    expect(b.text.indexOf('Da accettare')).toBeLessThan(b.text.lastIndexOf('📋 *'));
+    // under the game lines
+    expect(b.text.indexOf('Elena')).toBeLessThan(b.text.indexOf('Da accettare'));
   });
 
   it('asks to recreate expired challenges, without a deadline already past', () => {
     const games: HistoryGame[] = [{ round: '4', white: 'anna', black: 'bruno', url: url('jjjjjjjj'), createdAt: NOW - 5 * 86400e3 }];
     const b = buildBulletin({ round: '4', games, states: {}, history: games, config, expiryDays: 2, now: NOW, random: first });
-    expect(b.text).toContain('Link scaduto: la sfida va ricreata');
+    expect(b.text).toContain('🔁 *Anna* – *Bruno*: link scaduto');
     expect(b.text).not.toContain('Da accettare');
   });
 
-  it('still fills a custom phrase that asks for the deadline', () => {
-    const custom: AppConfig = { ...config, statusPhrases: { ...config.statusPhrases, pending: ['Entro {deadline}'] } };
-    const games: HistoryGame[] = [{ round: '4', white: 'anna', black: 'bruno', url: url('kkkkkkkk'), createdAt: NOW - 3600e3 }];
-    const b = buildBulletin({ round: '4', games, states: {}, history: games, config: custom, expiryDays: 2, now: NOW, random: first });
-    expect(b.text).toMatch(/Entro \w+ \d+\/\d+ alle/);
-    expect(b.text).not.toContain('{deadline}');
-  });
-
-  it('reads well with every draw and win phrase, with or without details', () => {
-    const phrases = defaultConfig.statusPhrases;
-    const games: HistoryGame[] = [{ round: '5', white: 'anna', black: 'bruno', url: url('llllllll') }];
-    const cases: LichessExportGame[] = [
-      finished('llllllll', undefined), // draw in 30 moves
-      { id: 'llllllll', status: 'draw' }, // draw, no moves known
-      finished('llllllll', 'white', { status: 'mate' }),
-      { id: 'llllllll', status: 'resign', winner: 'black' }, // win, no moves known
-    ];
-    for (const s of cases) {
-      const list = s.winner ? phrases.win : phrases.draw;
-      list.forEach((_, i) => {
-        const pick = () => (i + 0.5) / list.length;
-        const b = buildBulletin({ round: '5', games, states: { llllllll: s }, history: games, config, expiryDays: 2, now: NOW, random: pick });
-        const line = b.text.split('\n').find((l) => l.includes('*(')) ?? '';
-        expect(line, line).not.toMatch(/\{|\}| [:,]|  |\( \)/);
-      });
-    }
-  });
-
-  it('puts the crown of the reigning champion only in the table at the end of the round', () => {
-    const champion: AppConfig = {
-      ...config,
-      tournament: { title: 'T', season: 'S2', description: '', winners: [{ season: 'S1', name: 'Bruno', handle: 'Bruno' }] },
-    };
-    const games: HistoryGame[] = [
-      { round: '1', white: 'anna', black: 'bruno', url: url('mmmmmmmm') },
-      { round: '1', white: 'carla', black: 'dario', url: url('nnnnnnnn') },
-    ];
-    const open = buildBulletin({ round: '1', games, states: { mmmmmmmm: finished('mmmmmmmm', 'white') }, history: games, config: champion, expiryDays: 2, now: NOW, random: first });
-    expect(open.text).not.toContain('👑');
-    const states = { mmmmmmmm: finished('mmmmmmmm', 'white'), nnnnnnnn: finished('nnnnnnnn', undefined) };
-    const end = buildBulletin({ round: '1', games, states, history: games, config: champion, expiryDays: 2, now: NOW, random: first });
-    expect(end.text.match(/👑/g)).toHaveLength(1);
-    expect(end.text).toContain('. Bruno 👑 – 0 punti');
-    expect(end.text).not.toMatch(/\*Bruno\* 👑/);
-  });
-
-  it('tells the race for the Trofeo Pillsbury under the standings, only at the end of the round', () => {
+  it('tells the race for the Trofeo Pillsbury under the leader, only at the end of the round', () => {
     // Elena, well below Fabio in the Elo del torneo, beats him: above her objective
     const games: HistoryGame[] = [{ round: '1', white: 'elena', black: 'fabio', url: url('pppppppp') }];
     const states = { pppppppp: finished('pppppppp', 'white') };
     const end = buildBulletin({ round: '1', games, states, history: games, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)] });
-    expect(end.text).toContain('📈 *Classifica dopo il Turno 1*');
+    expect(end.text).toContain('🥇 In testa Elena con 1 punto.');
     // With nothing else in the calendar the season is over: the winner
     expect(end.text).toContain('🏅 *Trofeo Pillsbury* a Elena, +1 punto oltre le attese');
     // With a game still to play in the calendar, the race
     const more: AppConfig = { ...config, schedule: [{ round: '2', white: 'anna', black: 'bruno' }] };
     const mid = buildBulletin({ round: '1', games, states, history: games, config: more, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)] });
     expect(mid.text).toContain('🏅 *Trofeo Pillsbury* (punti oltre le attese): Elena +1');
-    expect(end.text.indexOf('🏅 *Trofeo Pillsbury')).toBeGreaterThan(end.text.indexOf('📈 *Classifica'));
+    expect(end.text.indexOf('🏅 *Trofeo Pillsbury')).toBeGreaterThan(end.text.indexOf('🥇 In testa'));
     // Not during the round, nor in the first season (everyone an esordiente)
     const open: HistoryGame[] = [...games, { round: '1', white: 'anna', black: 'bruno', url: url('qqqqqqqq') }];
     expect(buildBulletin({ round: '1', games: open, states, history: open, config, expiryDays: 2, now: NOW, random: first, seasons: [pastSeason(4)] }).text).not.toContain('Pillsbury');
@@ -274,12 +229,10 @@ describe('buildBulletin: deadlines and phrases', () => {
     // Lichess still says the first one goes on: the decision wins
     const states = { iiiiiiii: { id: 'iiiiiiii', status: 'started', moves: 'e4 e5' } as LichessExportGame };
     const b = buildBulletin({ round: '6', games: view, states, history: view, config, expiryDays: 2, now: NOW, random: first });
-    expect(b.text).toContain("*Anna* ⚪ vs *Bruno* ⚫\n⚖️ Deciso dall'organizzatore: vince Bruno *(0-1)*");
-    expect(b.text).toContain("⚖️ Deciso dall'organizzatore: persa per entrambi *(0-0)*");
-    expect(b.text).toContain("⚖️ Deciso dall'organizzatore: patta *(½-½)*");
+    expect(b.text).toContain("1. *Anna* – *Bruno* *(0-1)*\n   ⚖️ deciso dall'organizzatore");
+    expect(b.text).toContain("2. *Carla* – *Dario* *(0-0)*\n   ⚖️ deciso dall'organizzatore");
+    expect(b.text).toContain("3. *Elena* – *Fabio* *(½-½)*\n   ⚖️ deciso dall'organizzatore");
     expect(b.isComplete).toBe(true);
-    // the table after the round: Bruno 1, Elena and Fabio ½, Carla and Dario 0
-    expect(b.text).toMatch(/Bruno – 1 punto/);
-    expect(b.text).toMatch(/Carla – 0 punti/);
+    expect(b.text).toContain('🥇 In testa Bruno con 1 punto.\nSeguono Elena e Fabio a ½.');
   });
 });

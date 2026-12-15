@@ -1,15 +1,14 @@
 import { AppConfig, HistoryGame, LichessExportGame, ScheduledMatch, SeasonArchive } from '../types';
 import { computeStandings, leadersOf, leaderText, PlayerStanding, pointsText, seasonStarted, sharedRanks } from './standings';
 import { scudettoTitle } from './masterOpening';
-import { extractGameId, fill, formatDeadline, getApproxMoves, HIDDEN_PLIES, HOW_DRAW, HOW_WIN, tidy } from './utils';
+import { extractGameId, fill, formatDeadline, getApproxMoves, HIDDEN_PLIES } from './utils';
 import { gamePhase, GamePhase } from './phase';
 import { upsetOf } from './upset';
 import { roundHalf, tournamentElo } from './tournamentElo';
-import { byOrganizer, byRound, DOUBLE_LOSS, fullMovesOf, isVoid, movesText, nameFrom, pliesOf, storedStates } from './games';
+import { byOrganizer, byRound, DOUBLE_LOSS, fullMovesOf, isVoid, nameFrom, pliesOf, storedStates } from './games';
 import { summitGames, summitKey } from './summit';
 import { computeSeasonProgress, gameProgress } from './progress';
-import { reigningChampions } from './honours';
-import { PILLSBURY_EMOJI, PILLSBURY_TITLE, PillsburyRace, pillsburyRace, pillsburyWinners, reigningPillsbury } from './pillsbury';
+import { PILLSBURY_EMOJI, PILLSBURY_TITLE, PillsburyRace, pillsburyRace, pillsburyWinners } from './pillsbury';
 import { outForFairPlay, scudettoContenders } from './fairPlay';
 import { withScheduledGames } from './publicGames';
 import { formatRoundEnd, MAX_OPEN_GAMES, roundEndOf, roundExpired, WaitReason } from './roundDeadline';
@@ -38,6 +37,21 @@ export function roundSummary(count: { finished: number; ongoing: number; pending
 export function leaderLine(standings: PlayerStanding[]): string {
   const text = leaderText(standings).trim();
   return text ? `🥇 ${text}` : '';
+}
+
+// Who follows right behind the leader(s), on the next point band (positive points only)
+export function chasersLine(standings: PlayerStanding[]): string {
+  const leaders = leadersOf(standings);
+  if (leaders.length === 0) return '';
+  const leaderHandles = new Set(leaders.map((l) => l.handle));
+  const rest = standings.filter((s) => !leaderHandles.has(s.handle) && s.points > 0);
+  if (rest.length === 0) return '';
+  const top = rest[0].points;
+  const chasers = rest.filter((s) => s.points === top);
+  const pts = String(top).replace('.5', '½').replace(/^0½/, '½');
+  if (chasers.length === 1) return `Segue ${chasers[0].name} a ${pts}.`;
+  if (chasers.length > 3) return `Seguono in ${chasers.length} a ${pts}.`;
+  return `Seguono ${namesList(chasers.map((c) => c.name))} a ${pts}.`;
 }
 
 // At the end of the season, in place of who leads: who wins the Scudetto, tied winners together
@@ -117,11 +131,11 @@ export function inCalendarOrder(games: HistoryGame[], schedule: ScheduledMatch[]
   });
 }
 
-// An earlier round still open, at the bottom of the weekly bulletin: one short line per game, the
-// results without phrases nor openings (told in full by the message of its end)
-//   🔚 *Coda del Turno 3* (chiuso domenica 7 dicembre)
-//   ✅ Ezio – Fabio *(1-0)*
-//   ♟️ Anna – Carla: in corso (più di 20 mosse, nel mediogioco)
+// An earlier round still open, at the bottom of the weekly bulletin: only the games still open,
+// in short mobile-friendly lines (finished games of that round wait for its end-of-round message)
+//   🔚 *Ancora in corso dal Turno 3* (chiuso lunedì 7 dicembre)
+//   ♟️ Anna – Carla
+//      più di 20 mosse, nel mediogioco
 export function tailSection({
   round,
   games,
@@ -141,7 +155,9 @@ export function tailSection({
   expiryDays: number;
   now: number;
 }): string {
-  const lines = games.map((g) => {
+  const open = games.filter((g) => !gameDone(bulletinState(g, states)));
+  if (open.length === 0) return '';
+  const lines = open.map((g) => {
     const s = bulletinState(g, states);
     const white = nameOf(idToHandle(s?.players?.white?.user?.id) ?? g.white);
     const black = nameOf(idToHandle(s?.players?.black?.user?.id) ?? g.black);
@@ -149,20 +165,19 @@ export function tailSection({
     if (!s) {
       const deadline = roundDeadline([g], expiryDays, now);
       return now > deadline
-        ? `🔁 ${pair}: link scaduto, la sfida va ricreata`
-        : `🔗 ${pair}: sfida da accettare entro ${formatDeadline(deadline)}`;
+        ? `🔁 ${pair}: link scaduto`
+        : `🔗 ${pair}: da accettare entro ${formatDeadline(deadline)}`;
     }
     if (s.status === 'created' || s.status === 'started') {
       const approx = getApproxMoves(pliesOf(s));
       const phase = gamePhase(s);
-      return `♟️ ${pair}: in corso (${[approx.approxMoves, phase && PHASE_TEXT[phase]].filter(Boolean).join(', ')})`;
+      const progress = [approx.approxMoves, phase && PHASE_TEXT[phase]].filter(Boolean).join(', ');
+      return progress ? `♟️ ${pair}\n   ${progress}` : `♟️ ${pair}: in corso`;
     }
-    if (isVoid(s)) return `🚫 ${pair}: partita annullata`;
-    const result = s.status === DOUBLE_LOSS ? '0-0' : s.winner === 'white' ? '1-0' : s.winner === 'black' ? '0-1' : '½-½';
-    return byOrganizer(s.status) ? `⚖️ ${pair} *(${result})*, deciso dall'organizzatore` : `✅ ${pair} *(${result})*`;
+    return `🚫 ${pair}: partita annullata`;
   });
   const closed = end !== undefined && roundExpired(end, now) ? ` (chiuso ${formatRoundEnd(end)})` : '';
-  return [`🔚 *Coda del Turno ${round}*${closed}`, ...lines].join('\n');
+  return [`🔚 *Ancora in corso dal Turno ${round}*${closed}`, ...lines].join('\n');
 }
 
 // "Anna", "Anna e Bruno", "Anna, Bruno e Carla"
@@ -207,6 +222,7 @@ export interface BulletinInput {
   now?: number;
   random?: () => number; // which phrase of each list; Math.random unless a test fixes it
   seasons?: SeasonArchive[]; // archived seasons, for the Elo del torneo of the colpacci
+  siteUrl?: string; // the site's home: full standings, replay and key moments at the round's end
   matchesUrl?: string; // the site's Partite tab: where to follow the games during the round
   roundEnd?: number; // Turni con scadenza (lib/roundDeadline.ts): when the round ends
   nextWait?: WaitReason; // the next round waits (lib/roundDeadline.ts roundWait), and why
@@ -234,14 +250,14 @@ export function phrasePicker(phrases: Record<string, unknown>, random: () => num
   };
 }
 
-// The WhatsApp message on the state of a round, from the games and what Lichess says of them
-export function buildBulletin({ round, games, states, history, config, expiryDays, now = Date.now(), random, seasons = [], matchesUrl, roundEnd, nextWait }: BulletinInput): Bulletin {
+// The WhatsApp message on the state of a round, from the games and what Lichess says of them.
+// Kept short for mobile screens: openings, studies, replay and full standings live on the site.
+export function buildBulletin({ round, games, states, history, config, expiryDays, now = Date.now(), random, seasons = [], siteUrl, matchesUrl, roundEnd, nextWait }: BulletinInput): Bulletin {
   const nameOf = nameFrom(config.players);
   const idToHandle = (id?: string) =>
     config.players.find((p) => p.handle.toLowerCase() === String(id ?? "").toLowerCase())?.handle;
   const count = { finished: 0, ongoing: 0, pending: 0 };
   const detailsList: string[] = [];
-  const finishedOpenings = new Map<string, string>();
   const toAccept: string[] = []; // games whose challenge is still to accept, "Anna–Bruno"
 
   const pickFor = phrasePicker(config.statusPhrases, random);
@@ -254,124 +270,81 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
 
   // Saved results plus the fresh ones, for the standings
   const allStates: Record<string, LichessExportGame> = { ...storedStates(history), ...states };
-  // (the standings read the games through stateOf: a result decided by the organizer wins there too)
   // Scontro al vertice: same rule as the badge on the site
   const summits = summitGames(config.players, history, allStates);
   // Colpaccio: same rule as the badge on the site, on the Elo del torneo
   const elo = tournamentElo(seasons, config.players.map((p) => p.handle), history, allStates, config.tournament?.seeds);
 
-  // The colpaccio line of each game: written only in the bulletin of the round's end, so that it is
-  // news once instead of a headline repeated in every update while the round goes on
-  const upsetLines: string[] = [];
-  const blocks = games.map((g, i) => {
+  // Build both the compact weekly line and the round-end line per game, then pick by isRoundComplete
+  const weeklyLines: string[] = [];
+  const finalLines: string[] = [];
+
+  games.forEach((g, i) => {
     const id = extractGameId(g.url);
     const s = bulletinState(g, states);
     const white = idToHandle(s?.players?.white?.user?.id) ?? g.white;
     const black = idToHandle(s?.players?.black?.user?.id) ?? g.black;
-    const head = `${config.numberEmojis[i] ?? i + 1 + "."} *${nameOf(white)}* ⚪ vs *${nameOf(black)}* ⚫`;
-    let body: string;
-    let upsetLine = "";
+    const pair = `*${nameOf(white)}* – *${nameOf(black)}*`;
+    const prefix = config.numberEmojis[i] ? `${config.numberEmojis[i]} ` : `${i + 1}. `;
     const summit = summits.get(summitKey(g));
+    const summitSub = summit ? `   🔝 ${summit}` : "";
 
     if (!s) {
       count.pending++;
       const linkExpired = now > deadlineOf(g);
       if (!linkExpired) toAccept.push(`${nameOf(white)}–${nameOf(black)}`);
-      // The deadline is the same for the whole round: written once, under the games
-      // ({deadline} still works in a phrase that asks for it)
-      body = linkExpired
-        ? "Link scaduto: la sfida va ricreata 🔁"
-        : fill(pickFor("pending"), { deadline: formatDeadline(deadlineOf(g)) });
+      weeklyLines.push(linkExpired ? `🔁 ${pair}: link scaduto` : `⏳ ${pair}: da avviare`);
+      finalLines.push(`${prefix}${pair}`);
       detailsList.push(`${i + 1}. ${id}: non ancora trovata su Lichess (sfida non ancora accettata)`);
     } else if (s.status === "created" || s.status === "started") {
       count.ongoing++;
-      // Lichess shows ongoing games 3 plies late (anti-cheat): whose turn it is and the deadline
-      // cannot be known reliably, so the message gives only an approximate number of moves.
+      // Lichess shows ongoing games 3 plies late (anti-cheat): approximate moves and phase only
       const plies = pliesOf(s);
       const approx = getApproxMoves(plies);
       const lichessPhase = gamePhase(s);
+      const progress = [approx.approxMoves, lichessPhase && PHASE_TEXT[lichessPhase]].filter(Boolean).join(", ");
 
-      body = fill(pickFor("ongoing"), {
-        approxMoves: approx.approxMoves,
-        movesBand: approx.movesBand,
-        // Lichess' own phase when available, the estimate from the number of moves otherwise
-        phase: lichessPhase ? PHASE_TEXT[lichessPhase] : approx.phase,
-        // Moves band plus the phase, the latter only when Lichess sent it
-        progress: [approx.approxMoves, lichessPhase && PHASE_TEXT[lichessPhase]].filter(Boolean).join(", "),
-      });
+      weeklyLines.push(
+        [
+          progress ? `♟️ ${pair}` : `♟️ ${pair}: in corso`,
+          summitSub,
+          progress ? `   ${progress}` : "",
+        ].filter(Boolean).join("\n")
+      );
+      finalLines.push(`${prefix}${pair}`);
 
       detailsList.push(
         `${i + 1}. ${id}: bianco=${s.players?.white?.user?.name ?? "?"}, nero=${s.players?.black?.user?.name ?? "?"}, ` +
           `semimosse visibili via API=${plies} (Lichess ne nasconde fino a ${HIDDEN_PLIES}), ~${approx.approxMoves}, fase Lichess=${lichessPhase ?? "n/d"}`
       );
     } else if (byOrganizer(s.status)) {
-      // Decided by the organizer (lib/decisions.ts): no moves nor opening, the result only
       count.finished++;
-      body =
-        s.status === DOUBLE_LOSS
-          ? "⚖️ Deciso dall'organizzatore: persa per entrambi *(0-0)*"
-          : s.winner
-          ? `⚖️ Deciso dall'organizzatore: vince ${nameOf(s.winner === "white" ? white : black)} *(${s.winner === "white" ? "1-0" : "0-1"})*`
-          : "⚖️ Deciso dall'organizzatore: patta *(½-½)*";
+      const result = s.status === DOUBLE_LOSS ? "0-0" : s.winner === "white" ? "1-0" : s.winner === "black" ? "0-1" : "½-½";
+      weeklyLines.push(`⚖️ ${pair} *(${result})*\n   deciso dall'organizzatore`);
+      finalLines.push(`${prefix}${pair} *(${result})*\n   ⚖️ deciso dall'organizzatore`);
       detailsList.push(`${i + 1}. ${id || "senza link"}: risultato deciso dall'organizzatore`);
     } else if (isVoid(s)) {
-      body = pickFor("aborted");
+      weeklyLines.push(`🚫 ${pair}: partita annullata`);
+      finalLines.push(`${prefix}${pair}: partita annullata`);
       detailsList.push(`${i + 1}. ${id}: stato ${s.status}`);
     } else {
       count.finished++;
       const moves = fullMovesOf(s);
-      const inMoves = moves > 0 ? `in ${movesText(moves)}` : "";
       const opening = s.opening?.name ?? "";
-      const mainOpening = opening.split(":")[0].trim();
-      if (mainOpening) {
-        finishedOpenings.set(mainOpening, studySearchUrl(mainOpening));
-      }
-      const openingNote = opening ? `♟️ Apertura: ${opening}` : "";
-      const common = { moves, opening, mainOpening, openingNote };
-      const won = s.winner === "white" || s.winner === "black";
+      const result = s.winner === "white" ? "1-0" : s.winner === "black" ? "0-1" : "½-½";
 
-      if (won) {
-        const winnerHandle = s.winner === "white" ? white : black;
-        const loserHandle = s.winner === "white" ? black : white;
-        const color = s.winner === "white" ? "col bianco" : "col nero";
-        const how = HOW_WIN[s.status] ?? "";
-        body = tidy(
-          fill(pickFor("win"), {
-            ...common,
-            winner: nameOf(winnerHandle),
-            loser: nameOf(loserHandle),
-            result: s.winner === "white" ? "1-0" : "0-1",
-            color,
-            how,
-            details: [color, how, inMoves].filter(Boolean).join(" "),
-          })
-        );
-      } else {
-        const how = HOW_DRAW[s.status] ?? "";
-        body = tidy(
-          fill(pickFor("draw"), {
-            ...common,
-            result: "½-½",
-            how,
-            details: [how, inMoves].filter(Boolean).join(" "),
-          })
-        );
-      }
-
-      // Guarantee opening is included whenever Lichess detected it
-      if (opening && !body.includes(opening)) {
-        body = `${body}\n${openingNote}`;
-      }
-
+      let upsetSub = "";
       const upset = upsetOf(s, elo, { round: g.round, white: g.white, black: g.black, id: id || undefined });
       if (upset) {
         const player = upset.player === "white" ? white : black;
-        const opponent = upset.player === "white" ? black : white;
-        upsetLine =
+        upsetSub =
           upset.kind === "win"
-            ? fill(pickFor("upset") || "💥 Colpaccio di {winner}", { winner: nameOf(player), loser: nameOf(opponent), gap: upset.gap })
-            : fill(pickFor("upsetDraw") || "🛡️ Colpaccio di patta: {player} ferma {opponent}", { player: nameOf(player), opponent: nameOf(opponent), gap: upset.gap });
+            ? `   💥 Colpaccio di ${nameOf(player)}`
+            : `   🛡️ Colpaccio di patta: ${nameOf(player)}`;
       }
+
+      weeklyLines.push([`✅ ${pair} *(${result})*`, summitSub].filter(Boolean).join("\n"));
+      finalLines.push([`${prefix}${pair} *(${result})*`, summitSub, upsetSub].filter(Boolean).join("\n"));
 
       detailsList.push(
         `${i + 1}. ${id}: stato ${s.status}, vincitore ${s.winner ?? "nessuno"}, mosse ${moves}, Elo bianco ${s.players?.white?.rating ?? "?"}${s.players?.white?.provisional ? "?" : ""}, Elo nero ${s.players?.black?.rating ?? "?"}${s.players?.black?.provisional ? "?" : ""}, apertura ${
@@ -379,55 +352,37 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
         }`
       );
     }
-    const summitLine = summit
-      ? fill(pickFor("summit") || "🔝 Scontro al vertice: {positions} in classifica", { positions: summit })
-      : "";
-    upsetLines.push(upsetLine);
-    return [head, summitLine, body].filter(Boolean).join("\n");
   });
 
   const isRoundComplete = games.length > 0 && count.finished === games.length;
-  const gameBlocks = isRoundComplete ? blocks.map((b, i) => [b, upsetLines[i]].filter(Boolean).join("\n")) : blocks;
 
   const headerTemplate =
     isRoundComplete && config.statusPhrases.roundEndHeader && config.statusPhrases.roundEndHeader.length > 0
       ? pickFor("roundEndHeader")
       : pickFor("header");
 
-  // During the round: the summary. At its end the summary would only repeat the header, so the
-  // leader and the table after the round take its place
-  const footerTemplate = isRoundComplete ? "" : pickFor("footer");
-
-  let studiesAppendix = "";
-  if (isRoundComplete && finishedOpenings.size > 0) {
-    const items = Array.from(finishedOpenings.entries()).map(
-      ([name, url]) => `• ${name}: ${url}`
-    );
-    studiesAppendix = `📚 *Studi consigliati per le aperture del turno:*\n${items.join("\n")}`;
-  }
-
-  // At the end of the round, who leads and the table (as on the site), from the saved results plus
-  // the fresh ones
-  let leader = "";
-  let table = "";
+  // At the end of the round: leader (or Scudetto at season end), chasers, and Trofeo Pillsbury;
+  // the full standings live on the site.
+  let leaderBlock = "";
   let pillsbury = "";
   if (isRoundComplete) {
     const { standings } = computeStandings(config.players, history, allStates);
-    // The season is over when every game of the calendar is, as for the awards on the site
     const progress = computeSeasonProgress(history, allStates, config.schedule ?? []);
     const seasonOver = progress.total > 0 && progress.finished === progress.total;
-    // At the end of the season who leads wins the Scudetto: said with its name. Only with the
-    // official calendar: without it any complete round would look like the last
-    // The Scudetto to the first of who can win it (fair play)
     const contenders = scudettoContenders(standings, outForFairPlay(config.tournament?.fairPlayAwardsBan, history, allStates));
-    leader = seasonOver && (config.schedule?.length ?? 0) > 0 ? scudettoLine(contenders, scudettoTitle(config.tournament?.masterName)) : leaderLine(standings);
-    // With overlapping rounds the table already counts the games of later rounds that are over: said
-    // beside its title, so that "after Turno 3" is not taken literally
+    const isSeasonEnd = seasonOver && (config.schedule?.length ?? 0) > 0;
+    const leader = isSeasonEnd ? scudettoLine(contenders, scudettoTitle(config.tournament?.masterName)) : leaderLine(standings);
     const later = history.filter((g) => byRound(g.round, round) > 0 && gameDone(bulletinState(g, allStates))).map((g) => g.round);
-    table = standingsBlock(standings, round, reigningChampions(config.tournament?.winners)?.handles, reigningPillsbury(seasons)?.handles, laterGamesNote(later));
+    const laterNote = laterGamesNote(later);
+    leaderBlock = [
+      leader,
+      !isSeasonEnd ? chasersLine(standings) : "",
+      laterNote ? `_(${laterNote})_` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
     // The second trophy, after the Scudetto; from the second season (in the first all are esordienti)
     if (seasons.length > 0) {
-      // Against the whole calendar, games still to create included, as the race table of the site
       const calendar = withScheduledGames(history, config.schedule ?? []);
       pillsbury = pillsburyLine(pillsburyRace(config.players, elo, calendar, history, allStates, config.tournament?.withdrawals, config.tournament?.fairPlayAwardsBan), nameOf, seasonOver);
     }
@@ -450,45 +405,48 @@ export function buildBulletin({ round, games, states, history, config, expiryDay
         : `🗓️ *Il turno si è chiuso* ${formatRoundEnd(roundEnd)}: le partite in corso continuano anche col turno successivo.`
       : `🗓️ *Il turno si chiude ${formatRoundEnd(roundEnd)}*`; // the date only, no countdown
 
-  // The earlier rounds still open (turni con scadenza: the games go on alongside the new round), newest
-  // first, in short under this round's games: one weekly message for all. Not in the message of the
-  // round's end, which speaks of its round only; a tail round once over leaves the bulletin and gets
-  // its own message of the end
+  // Earlier rounds still open (only their open games), newest first, under this round's games
   const tailRounds = isRoundComplete
     ? []
     : openRounds(history, states)
         .filter((r) => byRound(r, round) < 0)
         .reverse();
-  const tails = tailRounds.map((r) =>
-    tailSection({
-      round: r,
-      games: inCalendarOrder(history.filter((g) => g.round === r), config.schedule),
-      states,
-      nameOf,
-      idToHandle,
-      end: roundEndOf(config.tournament, r),
-      expiryDays,
-      now,
-    })
-  );
+  const tails = tailRounds
+    .map((r) =>
+      tailSection({
+        round: r,
+        games: inCalendarOrder(history.filter((g) => g.round === r), config.schedule),
+        states,
+        nameOf,
+        idToHandle,
+        end: roundEndOf(config.tournament, r),
+        expiryDays,
+        now,
+      })
+    )
+    .filter(Boolean);
 
   const vars = { round, ...count, summary: roundSummary(count) };
+  const headerBlock = isRoundComplete
+    ? fill(headerTemplate, vars)
+    : [fill(headerTemplate, vars), vars.summary].filter(Boolean).join("\n");
+  const gamesBlock = (isRoundComplete ? finalLines : weeklyLines).join("\n");
+  const siteLink = isRoundComplete
+    ? siteUrl
+      ? `🌐 Classifica completa, replay e momenti chiave: ${siteUrl}`
+      : config.statusPhrases.infoLine ?? ""
+    : matchesUrl
+    ? `🌐 Partite live, mosse e classifica: ${matchesUrl}`
+    : config.statusPhrases.infoLine ?? "";
+
   const textResult = [
-    fill(headerTemplate, vars),
-    ...gameBlocks,
-    reminder,
-    deadline,
+    headerBlock,
+    gamesBlock,
+    [reminder, deadline].filter(Boolean).join("\n"),
     ...tails,
-    footerTemplate ? fill(footerTemplate, vars) : "",
-    leader,
-    table,
-    pillsbury,
+    [leaderBlock, pillsbury].filter(Boolean).join("\n"),
     config.statusPhrases.closing && config.statusPhrases.closing.length > 0 ? pickFor("closing") : "",
-    studiesAppendix,
-    // During the round, the Partite tab: the games move there between two bulletins
-    !isRoundComplete && matchesUrl ? `📡 Le partite in corso: ${matchesUrl}` : "",
-    // The site, where results update between two bulletins
-    config.statusPhrases.infoLine ?? "",
+    siteLink,
   ]
     .filter(Boolean)
     .join("\n\n");

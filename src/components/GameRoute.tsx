@@ -97,6 +97,7 @@ function OpenGame({ route, game }: { route: Route; game: NonNullable<ReturnType<
       url={game.url}
       title={`${game.white} – ${game.black}`}
       subtitle={subtitle}
+      opening={game.opening}
       onClose={close}
       analysis={analysis}
       names={{ white: game.white, black: game.black }}

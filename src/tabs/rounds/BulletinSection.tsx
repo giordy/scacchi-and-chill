@@ -88,9 +88,11 @@ export function BulletinSection({
         .map((g) => extractGameId(g.url))
         .filter((id): id is string => Boolean(id));
       const states = ids.length > 0 ? await fetchGameStates(ids) : {};
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
       const built = buildBulletin({
         round, games, states, history, config, expiryDays, seasons, roundEnd, nextWait,
-        matchesUrl: `${window.location.origin}${window.location.pathname}#/partite`,
+        siteUrl: baseUrl,
+        matchesUrl: `${baseUrl}#/partite`,
       });
       if (editedRound.current === targetRound) setNewer(built.text === text ? null : { round: targetRound, text: built.text });
       else {

@@ -1442,6 +1442,17 @@ button.infotip-trigger.match-mark:focus-visible {
   white-space: nowrap;
 }
 
+.opening-study-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong, rgba(0, 0, 0, 0.25));
+  text-underline-offset: 2px;
+}
+.opening-study-link:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
 .match-live,
 .new-moves-tag {
   font-weight: 700;
