@@ -9,7 +9,8 @@ import { gamePhase, movesLabel, PHASE_LABEL } from '../lib/phase';
 import { layoutMatches, RoundBlock } from '../lib/matchesLayout';
 import { upsetOf, upsetSentence } from '../lib/upset';
 import { EloReport } from '../lib/tournamentElo';
-import { extractGameId } from '../lib/utils';
+import { extractGameId, formatDeadline } from '../lib/utils';
+import { linkState } from '../lib/relink';
 import { positionsText, summitKey, SummitRanks } from '../lib/summit';
 import { byOrganizer, DECIDED, DOUBLE_LOSS, stateOf } from '../lib/games';
 import { playerHref } from '../lib/routes';
@@ -37,12 +38,13 @@ interface MatchesByRoundProps {
   masterTag?: MasterTag; // the master's opening, tagged on the games that play it
   moved?: Set<string>; // Lichess ids of the games with moves the visitor has not seen (lib/seenMoves.ts)
   roundEndOf?: (round: string) => number | undefined; // Turni con scadenza (lib/roundDeadline.ts)
+  expiryDays?: number; // Lichess challenge link validity, to tell open vs expired challenges
   now?: number;
 }
 
 // Public "Partite": the current round first (its games by what there is to see), then the unfinished games of earlier rounds,
 // the upcoming rounds and finally the played rounds, newest first; both collapsed
-export function MatchesByRound({ games, gameStates, nameOf, returnStart, summits, presence, elo, masterTag, moved, roundEndOf, now = Date.now() }: MatchesByRoundProps) {
+export function MatchesByRound({ games, gameStates, nameOf, returnStart, summits, presence, elo, masterTag, moved, roundEndOf, expiryDays = 2, now = Date.now() }: MatchesByRoundProps) {
   const hasMoved = (g: HistoryGame) => {
     const id = extractGameId(g.url);
     return !!id && !!moved?.has(id);
@@ -86,6 +88,8 @@ export function MatchesByRound({ games, gameStates, nameOf, returnStart, summits
           elo={elo}
           masterTag={masterTag}
           moved={hasMoved(g)}
+          expiryDays={expiryDays}
+          now={now}
         />
       ))}
     </div>
@@ -248,6 +252,8 @@ function MatchCard({
   elo,
   masterTag,
   moved = false,
+  expiryDays = 2,
+  now = Date.now(),
 }: {
   game: HistoryGame;
   state?: LichessExportGame;
@@ -258,6 +264,8 @@ function MatchCard({
   elo?: EloReport;
   masterTag?: MasterTag;
   moved?: boolean; // moves the visitor has not seen yet
+  expiryDays?: number;
+  now?: number;
 }) {
   const progress = gameProgress(s);
   const ongoing = s?.status === "started";
@@ -350,6 +358,19 @@ function MatchCard({
       <span className="sr-only">L'apertura {masterTag!.surname ? `di ${masterTag!.surname}` : "del maestro"}</span>
     </InfoTip>
   );
+  const voided = s?.status === "aborted" || s?.status === "noStart";
+  const challenge = game.url && (progress === "pending" || voided) ? linkState(game, s, expiryDays, now) : null;
+  const canAccept = challenge?.kind === "waiting";
+  const hasCreatedAt = typeof game.createdAt === "number" && game.createdAt > 0;
+  const pendingMeta = !game.url
+    ? ["In programma", "link in arrivo all'inizio del turno"]
+    : challenge?.kind === "expired"
+      ? ["Link scaduto", "nuovo link in arrivo"]
+      : challenge?.kind === "void"
+        ? ["Partita annullata", "nuovo link in arrivo"]
+        : hasCreatedAt && challenge?.kind === "waiting"
+          ? [`Da accettare entro ${formatDeadline(challenge.expiresAt)}`]
+          : ["Sfida pronta"];
   const meta =
     progress === "ongoing"
       ? [
@@ -364,8 +385,8 @@ function MatchCard({
             moves
           ),
         ]
-      : progress === "pending"
-        ? [game.url ? "Da giocare" : "In programma", !game.url && "link in arrivo all'inizio del turno"]
+      : progress === "pending" || voided
+        ? pendingMeta
         : [
             fresh,
             forfeit ? "Vittoria a tavolino" : decided ? "Deciso dall'organizzatore" : "",
@@ -382,10 +403,10 @@ function MatchCard({
             ),
             moves,
           ];
-  const lichess = game.url && !forfeit && !decided;
+  const lichess = Boolean(game.url) && !forfeit && !decided && progress !== "pending" && !voided;
 
   return (
-    <article className={`match-card${ongoing ? " is-ongoing" : ""}${upset ? " is-upset" : ""}${moved ? " has-new-moves" : ""}${tile ? "" : " no-tile"}`}>
+    <article className={`match-card${ongoing ? " is-ongoing" : ""}${canAccept ? " is-waiting" : ""}${upset ? " is-upset" : ""}${moved ? " has-new-moves" : ""}${tile ? "" : " no-tile"}`}>
       {tile &&
         (finalFen ? (
           // Finished game: the final position opens its replay
@@ -393,8 +414,8 @@ function MatchCard({
             {tile}
             <span className="replay-badge" aria-hidden="true">▶</span>
           </GameLink>
-        ) : game.url ? (
-          <a href={game.url} target="_blank" rel="noopener noreferrer" className="mini-board-link">
+        ) : game.url && (progress !== "pending" || canAccept) ? (
+          <a href={game.url} target="_blank" rel="noopener noreferrer" className="mini-board-link" aria-label={canAccept ? `Accetta sfida ${pairing} su Lichess` : `Apri ${pairing} su Lichess`}>
             {tile}
           </a>
         ) : (
@@ -411,8 +432,20 @@ function MatchCard({
         <span className="match-meta-text">
           {joinDots([showRound && <span className="match-round">Turno {game.round}</span>, ...meta])}
         </span>
-        {(moments || pending || lichess) && (
+        {(moments || pending || canAccept || lichess) && (
           <span className="match-actions">
+            {canAccept && (
+              <a
+                href={game.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="match-action match-accept"
+                aria-label={`Accetta sfida ${pairing} su Lichess`}
+              >
+                <span aria-hidden="true">▶</span>
+                <span>Accetta sfida</span>
+              </a>
+            )}
             {moments && (
               <GameLink id={gameId!} moments className="match-action match-moments" aria-label="Momenti chiave" title="Momenti chiave">
                 <span aria-hidden="true">✨</span>
