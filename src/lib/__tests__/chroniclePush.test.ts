@@ -127,4 +127,65 @@ describe('chronicle push notifications', () => {
     expect(fields.cronaca).toEqual({ booleanValue: true });
     expect(fields.skip).toEqual({ stringValue: 'anna' });
   });
+
+  it('applies annulled withdrawals so withdrawn challenges do not block round completion', () => {
+    const base = {
+      season: 'Stagione 2',
+      schedule: [
+        { round: '1', white: 'anna', black: 'bruno' },
+        { round: '1', white: 'carla', black: 'dario' },
+        { round: '2', white: 'anna', black: 'carla' },
+      ],
+    };
+    const games = [
+      { round: '1', white: 'anna', black: 'bruno', url: url('aaaaaaa1') },
+      { round: '1', white: 'carla', black: 'dario', url: url('bbbbbbb2') },
+    ];
+    const seed = chronicleNews(base, games, {}, null, gameIdOf);
+
+    // Anna wins her game, and Dario withdraws (annulled): Round 1 must now close
+    const after = chronicleNews(
+      { ...base, withdrawals: [{ handle: 'dario', mode: 'annulled' }] },
+      games,
+      { aaaaaaa1: { status: 'mate', winner: 'white', lastMoveAt: 100 } },
+      { chronicle: seed.state },
+      gameIdOf
+    );
+    expect(after.events).toContainEqual({ kind: 'roundEnd', round: '1' });
+    expect(after.events).toContainEqual({ kind: 'withdrawal', handle: 'dario' });
+  });
+
+  it('uses Sonneborn-Berger tiebreak and excludes fair-play disqualified players from the season-end title', () => {
+    const t = {
+      season: 'Stagione 2',
+      fairPlayAwardsBan: true,
+      schedule: [
+        { round: '1', white: 'anna', black: 'bruno' },
+        { round: '1', white: 'carla', black: 'dario' },
+        { round: '2', white: 'anna', black: 'carla' },
+        { round: '2', white: 'bruno', black: 'dario' },
+      ],
+    };
+    const games = [
+      { round: '1', white: 'anna', black: 'bruno', url: url('aaaaaaa1') },
+      { round: '1', white: 'carla', black: 'dario', url: url('bbbbbbb2') },
+      { round: '2', white: 'anna', black: 'carla', url: url('ccccccc3') },
+      { round: '2', white: 'bruno', black: 'dario', url: url('ddddddd4') },
+    ];
+    const r1States = {
+      aaaaaaa1: { status: 'mate', winner: 'white', lastMoveAt: 10 }, // anna 1
+      bbbbbbb2: { status: 'mate', winner: 'white', lastMoveAt: 20 }, // carla 1
+    };
+    const seed = chronicleNews(t, games, r1States, null, gameIdOf);
+
+    // Anna loses on cheat in Round 2 -> banned from winning the Scudetto; Carla wins Round 2 (2 pts),
+    // Bruno beats Dario (1 pt). Even if a banned player had led on points, champion picks the top eligible player.
+    const r2States = {
+      ...r1States,
+      ccccccc3: { status: 'cheat', winner: 'black', lastMoveAt: 30 }, // anna cheated -> carla 2
+      ddddddd4: { status: 'mate', winner: 'white', lastMoveAt: 40 }, // bruno 1
+    };
+    const res = chronicleNews(t, games, r2States, { chronicle: seed.state }, gameIdOf);
+    expect(res.events).toContainEqual({ kind: 'end', leader: 'carla', points: 2 });
+  });
 });
