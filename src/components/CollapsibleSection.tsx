@@ -20,10 +20,19 @@ export function CollapsibleSection({
   );
 }
 
-// Opens a section by its id and brings it into view, once its tab is shown
-export function openSection(id: string) {
+let pendingOpen: ReturnType<typeof setTimeout> | null = null;
+
+// Opens a section by its id and brings it into view, once its (possibly lazy-loaded) tab mounts
+export function openSection(id: string, tries = 25) {
+  if (pendingOpen) {
+    clearTimeout(pendingOpen);
+    pendingOpen = null;
+  }
   const el = document.getElementById(`sez-${id}`);
-  if (!el) return;
+  if (!el) {
+    if (tries > 0) pendingOpen = setTimeout(() => openSection(id, tries - 1), 60);
+    return;
+  }
   if (el instanceof HTMLDetailsElement) el.open = true;
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }

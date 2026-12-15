@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { readEngineMatch } from '../../firebaseService';
 import {
   baselineShift,
@@ -19,6 +19,7 @@ import {
   wilson,
 } from '../../lib/engineMatch';
 import { assess, fairPlayReportHtml, VERDICT_TEXT } from '../../lib/fairPlayReport';
+import { describeFairPlayRun, FairPlayRun, fetchLatestFairPlayRun } from '../../lib/fairPlayWorkflow';
 import { LichessMessage } from './LichessMessage';
 
 // The fair-play check: how often each player chose Stockfish's move (lib/engineMatch.ts), from the
@@ -27,9 +28,21 @@ import { LichessMessage } from './LichessMessage';
 export function FairPlaySection({ title }: { title: string }) {
   const [state, setState] = useState<'idle' | 'loading' | 'empty' | 'error' | 'ready'>('idle');
   const [data, setData] = useState<{ index: EngineMatchIndex; games: EngineMatchGame[] } | null>(null);
+  const [latestRun, setLatestRun] = useState<FairPlayRun | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchLatestFairPlayRun().then((run) => {
+      if (active) setLatestRun(run);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const load = async () => {
     setState('loading');
+    fetchLatestFairPlayRun().then(setLatestRun);
     try {
       const d = await readEngineMatch();
       setData(d);
@@ -40,6 +53,8 @@ export function FairPlaySection({ title }: { title: string }) {
     }
   };
 
+  const runStatus = latestRun ? describeFairPlayRun(latestRun) : null;
+
   return (
     <div>
       <p className="note note-flush">
@@ -47,28 +62,34 @@ export function FairPlaySection({ title }: { title: string }) {
         non prove: con poche partite i numeri ballano, e chi migliora davvero li muove. Se un dubbio resta, la strada è segnalarlo a Lichess.
       </p>
       <p className="note note-sm">
-        L'analisi si fa su GitHub, quando serve:{' '}
-        <a href={FAIR_PLAY_WORKFLOW_URL} target="_blank" rel="noreferrer">
-          Actions → Controllo fair play
-        </a>{' '}
-        → «Run workflow». Dura 20-40 minuti (meno le volte dopo: rifà solo le partite nuove); poi la trovi qui. Solo partite finite: il
-        parere del motore su una partita ancora aperta aiuterebbe chi lo legge, anche te.
+        L'analisi gira su GitHub quando la lanci (20–40 minuti, meno le volte dopo perché rifà solo le partite nuove) e considera solo partite
+        finite.
       </p>
-      {state !== 'ready' && (
-        <button type="button" disabled={state === 'loading'} onClick={load}>
-          {state === 'loading' ? 'Carico…' : "Mostra l'analisi"}
+      {runStatus && latestRun && (
+        <p className="note note-sm" role="status">
+          {runStatus.tone === 'running' ? '⏳ ' : runStatus.tone === 'ok' ? '✅ ' : '⚠️ '}
+          {runStatus.text} ·{' '}
+          <a href={latestRun.url} target="_blank" rel="noopener noreferrer">
+            {runStatus.tone === 'running' ? 'Segui su GitHub ↗' : 'Dettagli ↗'}
+          </a>
+        </p>
+      )}
+      <div className="actions two">
+        <button type="button" className={state === 'ready' ? 'secondary' : 'primary'} disabled={state === 'loading'} onClick={load}>
+          {state === 'loading' ? 'Carico…' : state === 'ready' ? "Rileggi l'analisi" : "Mostra l'analisi"}
         </button>
-      )}
-      {state === 'empty' && <p className="note note-top-xs">Nessuna analisi salvata: falla partire da GitHub.</p>}
+        <a
+          className="secondary"
+          href={FAIR_PLAY_WORKFLOW_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          ▶ Avvia su GitHub
+        </a>
+      </div>
+      {state === 'empty' && <p className="note note-top-xs">Nessuna analisi salvata: avviala su GitHub con il pulsante qui sopra.</p>}
       {state === 'error' && <p className="note note-top-xs">Lettura non riuscita: riprova tra poco.</p>}
-      {state === 'ready' && data && (
-        <>
-          <button type="button" className="secondary btn-mini" onClick={load}>
-            Rileggi l'analisi
-          </button>
-          <FairPlayAnalysis index={data.index} games={data.games} title={title} />
-        </>
-      )}
+      {state === 'ready' && data && <FairPlayAnalysis index={data.index} games={data.games} title={title} />}
     </div>
   );
 }
