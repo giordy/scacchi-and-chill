@@ -72,7 +72,7 @@ export function PushToggle({ players, context = 'matches' }: { players: Player[]
   const dirty = !setting || moves !== setting.moves || cronaca !== setting.cronaca || (moves && skip !== setting.skip);
   const anySelected = moves || cronaca;
   const activeHere = Boolean(setting && (context === 'cronaca' ? setting.cronaca : setting.moves));
-  const buttonLabel = activeHere ? '🔔 Avvisi attivi' : setting ? '🔔 Altri avvisi attivi' : '🔕 Avvisami';
+  const buttonLabel = activeHere ? '🔔 Avvisi attivi' : setting ? '🔔 Avvisi' : '🔕 Avvisami';
   const panelId = `push-panel-${context}`;
   const skipId = `push-skip-${context}`;
 
