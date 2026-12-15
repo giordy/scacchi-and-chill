@@ -18,10 +18,15 @@ const DAY_MS = 86400000;
 // When the round's Lichess links expire: the challenges were created with an expiry counted from
 // their creation, so the deadline comes from the oldest created game, not from when the message is
 // written. Without a creation time it falls back to now (the links are about to be created).
-export function roundDeadline(games: { createdAt?: number }[], expiryDays: number, now = Date.now()): number {
-  const created = games.map((g) => g.createdAt).filter((t): t is number => typeof t === 'number' && t > 0);
-  const start = created.length > 0 ? Math.min(...created) : now;
-  return start + expiryDays * DAY_MS;
+export function roundDeadline(games: { createdAt?: number; expiresAt?: number }[], expiryDays: number, now = Date.now()): number {
+  const deadlines = games
+    .map((g) => {
+      if (typeof g.expiresAt === 'number' && g.expiresAt > 0) return g.expiresAt;
+      if (typeof g.createdAt === 'number' && g.createdAt > 0) return g.createdAt + expiryDays * DAY_MS;
+      return undefined;
+    })
+    .filter((t): t is number => t !== undefined);
+  return deadlines.length > 0 ? Math.min(...deadlines) : now + expiryDays * DAY_MS;
 }
 
 // "3 finite · 1 in corso": only the non-zero parts, with the right singular
