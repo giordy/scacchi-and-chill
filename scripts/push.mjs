@@ -206,7 +206,9 @@ export function chronicleNews(tournament, games, states, prev, idOf) {
   // Read from raw `games` before replacement renaming so a substitute never inherits a cheating ban.
   const banned = new Set();
   if (tournament?.fairPlayAwardsBan !== false) {
+    const annulled = new Set((tournament?.withdrawals ?? []).filter((w) => w?.mode === 'annulled').map((w) => lower(w.handle)));
     for (const g of games) {
+      if (annulled.has(lower(g.white)) || annulled.has(lower(g.black))) continue;
       const id = idOf?.(g.url);
       const s = (id && states?.[id]) || g.lichess;
       if (s?.status === 'cheat' && (s.winner === 'white' || s.winner === 'black')) {
