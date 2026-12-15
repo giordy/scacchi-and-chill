@@ -162,24 +162,57 @@ export function chronicleNews(tournament, games, states, prev, idOf) {
     if (expected > 0 && created.length >= expected && doneCount === created.length) endedRounds.push(r);
   }
 
-  // Standings (sole leader only, with > 0 points)
+  // Standings with tournament tiebreaks (points, Sonneborn-Berger, wins)
   const pts = new Map();
+  const wins = new Map();
   const addPts = (h, v) => pts.set(h, (pts.get(h) ?? 0) + v);
   for (const g of finished) {
     if (g.result === '1-0') {
       addPts(g.white, 1);
       addPts(g.black, 0);
+      wins.set(g.white, (wins.get(g.white) ?? 0) + 1);
     } else if (g.result === '0-1') {
       addPts(g.white, 0);
       addPts(g.black, 1);
+      wins.set(g.black, (wins.get(g.black) ?? 0) + 1);
     } else if (g.result === '1/2-1/2') {
       addPts(g.white, 0.5);
       addPts(g.black, 0.5);
     }
   }
-  const ranked = [...pts.entries()].sort((a, b) => b[1] - a[1]);
-  const leader = ranked.length > 0 && ranked[0][1] > 0 && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : null;
-  const leaderPoints = leader ? ranked[0][1] : 0;
+  const sb = new Map();
+  const addSb = (h, v) => sb.set(h, (sb.get(h) ?? 0) + v);
+  for (const g of finished) {
+    if (g.result === '1-0') addSb(g.white, pts.get(g.black) ?? 0);
+    else if (g.result === '0-1') addSb(g.black, pts.get(g.white) ?? 0);
+    else if (g.result === '1/2-1/2') {
+      addSb(g.white, (pts.get(g.black) ?? 0) / 2);
+      addSb(g.black, (pts.get(g.white) ?? 0) / 2);
+    }
+  }
+  const cmpRank = (a, b) => b.pts - a.pts || b.sb - a.sb || b.wins - a.wins;
+  const ranked = [...pts.keys()]
+    .map((h) => ({ handle: h, pts: pts.get(h) ?? 0, sb: sb.get(h) ?? 0, wins: wins.get(h) ?? 0 }))
+    .sort(cmpRank);
+  const soleOf = (list) =>
+    list.length > 0 && list[0].pts > 0 && (list.length === 1 || cmpRank(list[0], list[1]) < 0) ? list[0] : null;
+  const top = soleOf(ranked);
+  const leader = top ? top.handle : null;
+  const leaderPoints = top ? top.pts : 0;
+
+  // Fair-play disqualified players (status === 'cheat' on a game, when fairPlayAwardsBan is enabled)
+  // keep their standings points but cannot win the season title (matching outForFairPlay / scudettoContenders).
+  const banned = new Set();
+  if (tournament?.fairPlayAwardsBan !== false) {
+    for (const g of effectiveGames) {
+      const id = idOf?.(g.url);
+      const s = (id && states?.[id]) || g.lichess;
+      if (s?.status === 'cheat' && (s.winner === 'white' || s.winner === 'black')) {
+        banned.add(lower(s.winner === 'white' ? g.black : g.white));
+      }
+    }
+  }
+  const champion = soleOf(ranked.filter((r) => !banned.has(r.handle)));
 
   // Current winning streaks (3+ consecutive wins)
   finished.sort((a, b) => byRound(a.round, b.round) || a.at - b.at || a.key.localeCompare(b.key));
@@ -214,7 +247,7 @@ export function chronicleNews(tournament, games, states, prev, idOf) {
     if (!prevRounds.has(r)) events.push({ kind: 'round', round: r });
   }
   if (seasonEnded && !before.seasonEnded) {
-    events.push({ kind: 'end', leader, points: leaderPoints });
+    events.push({ kind: 'end', leader: champion?.handle ?? null, points: champion?.pts ?? 0 });
   } else {
     for (const r of endedRounds) {
       if (!prevEnded.has(r)) events.push({ kind: 'roundEnd', round: r });
