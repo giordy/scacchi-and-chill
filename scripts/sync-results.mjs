@@ -233,7 +233,6 @@ async function notify(base, token, vapid, tournament, games, states, prev) {
   if (news.length > 0 || cronacaPayload) {
     const subs = (await listDocs(base, token, 'pushSubscriptions')).slice(0, MAX_SUBSCRIPTIONS);
     let sentMoves = 0;
-    let sentCronaca = 0;
     let gone = 0;
     for (const sub of subs) {
       let deleted = false;
@@ -258,14 +257,14 @@ async function notify(base, token, vapid, tournament, games, states, prev) {
           if ((await sendPush(sub, cronacaPayload, vapid, PUSH_SUBJECT)) === 'gone') {
             await deleteDoc(base, token, `pushSubscriptions/${encodeURIComponent(sub.docId)}`);
             gone++;
-          } else sentCronaca++;
+          }
         } catch (e) {
           console.warn(`Notifica cronaca non inviata: ${e.message}`);
         }
       }
     }
     console.log(
-      `Notifiche: ${news.length} partite con novità (${sentMoves} inviate), ${chronicle.events.length} novità cronaca (${sentCronaca} inviate), ${gone} iscrizioni scadute tolte.`
+      `Notifiche: ${news.length} partite con novità (${sentMoves} inviate), ${chronicle.events.length} novità cronaca, ${gone} iscrizioni scadute tolte.`
     );
   } else if (!prev) {
     console.log('Notifiche: primo giro, stato registrato senza inviare nulla.');
