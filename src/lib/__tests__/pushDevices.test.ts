@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pushDevicesText } from '../pushDevices';
+import { cronacaPushDevicesText, pushDevicesText } from '../pushDevices';
 // @ts-expect-error a Node script without types
 import { aggregateCount } from '../../../scripts/sync-results.mjs';
 
@@ -27,5 +27,13 @@ describe('the devices subscribed to the notifications of the moves', () => {
   it('says where the number comes from before the first count', () => {
     expect(pushDevicesText(null, NOW)).toContain('VAPID_PRIVATE_KEY');
     expect(pushDevicesText({ at: new Date(NOW).toISOString() }, NOW)).toContain("finora non c'è");
+  });
+
+  it('formats the Cronaca subscriber count alongside Partite', () => {
+    const at = new Date(NOW - 8 * 60 * 1000).toISOString();
+    expect(cronacaPushDevicesText({ cronacaPushDevices: 4, pushDevicesAt: at }, NOW)).toBe('4 dispositivi iscritti (contati 8 minuti fa).');
+    expect(cronacaPushDevicesText({ cronacaPushDevices: 1, pushDevicesAt: at }, NOW)).toBe('1 dispositivo iscritto (contati 8 minuti fa).');
+    expect(cronacaPushDevicesText({ cronacaPushDevices: 0, pushDevicesAt: at }, NOW)).toBe('Nessun dispositivo iscritto (contati 8 minuti fa).');
+    expect(cronacaPushDevicesText(null, NOW)).toBe('Non ancora contati.');
   });
 });

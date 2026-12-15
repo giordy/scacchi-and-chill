@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fields } from './backup.mjs';
 import { needsAnalysis } from './analysis.mjs';
-import { deadlineNotification, deliverOrganizerNotice, expiredRoundOf, expiryDaysOf, movesNews, notificationFor, organizerNews, overdueNotification, overdueOf, sameState, sendPush, staleLinksNotification, staleLinksOf, vapidKeys } from './push.mjs';
+import { chronicleNews, chronicleNotification, deadlineNotification, deliverOrganizerNotice, expiredRoundOf, expiryDaysOf, movesNews, notificationFor, organizerNews, overdueNotification, overdueOf, sameState, sendPush, staleLinksNotification, staleLinksOf, vapidKeys } from './push.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const TOURNAMENT_DOC_ID = 'scacchi-and-chill-official';
@@ -148,13 +148,28 @@ async function listDocs(base, token, collectionId) {
   return (await res.json()).filter((r) => r.document).map((r) => ({ docId: r.document.name.split('/').pop(), ...fields(r.document.fields) }));
 }
 
-// How many browsers are subscribed to the notifications of the moves: a count query, one read
-// whatever their number. Only the number: the subscriptions are anonymous, and the site never reads them
-async function countDocs(base, token, collectionId) {
+// How many browsers are subscribed to push notifications: a count query, one read whatever their
+// number. Optional single-field equality filter uses Firestore's automatic single-field index.
+// Only the number: the subscriptions are anonymous, and the site never reads them.
+async function countDocs(base, token, collectionId, filter) {
+  const structuredQuery = {
+    from: [{ collectionId }],
+    ...(filter
+      ? {
+          where: {
+            fieldFilter: {
+              field: { fieldPath: filter.field },
+              op: 'EQUAL',
+              value: toValue(filter.value),
+            },
+          },
+        }
+      : {}),
+  };
   const res = await fetch(`${base}:runAggregationQuery`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId }] }, aggregations: [{ alias: 'n', count: {} }] } }),
+    body: JSON.stringify({ structuredAggregationQuery: { structuredQuery, aggregations: [{ alias: 'n', count: {} }] } }),
     signal: AbortSignal.timeout(30000),
   });
   if (!res.ok) throw new Error(`Conteggio di ${collectionId}: HTTP ${res.status}`);
@@ -213,27 +228,50 @@ const namesOf = (tournament) => {
 async function notify(base, token, vapid, tournament, games, states, prev) {
   const nameOf = namesOf(tournament);
   const { news, state } = movesNews(games, states, prev);
-  if (news.length > 0) {
+  const chronicle = chronicleNews(tournament, games, states, prev, gameIdOf);
+  const cronacaPayload = chronicleNotification(chronicle.events, nameOf);
+  if (news.length > 0 || cronacaPayload) {
     const subs = (await listDocs(base, token, 'pushSubscriptions')).slice(0, MAX_SUBSCRIPTIONS);
-    let sent = 0;
+    let sentMoves = 0;
+    let sentCronaca = 0;
     let gone = 0;
     for (const sub of subs) {
-      const payload = notificationFor(news, nameOf, sub.skip, sub.seen);
-      if (!payload) continue;
-      try {
-        if ((await sendPush(sub, payload, vapid, PUSH_SUBJECT)) === 'gone') {
-          await deleteDoc(base, token, `pushSubscriptions/${encodeURIComponent(sub.docId)}`);
-          gone++;
-        } else sent++;
-      } catch (e) {
-        console.warn(`Notifica non inviata: ${e.message}`);
+      let deleted = false;
+      const wantsMoves = sub.moves !== false;
+      const wantsCronaca = sub.cronaca === true;
+      if (wantsMoves && news.length > 0) {
+        const payload = notificationFor(news, nameOf, sub.skip, sub.seen);
+        if (payload) {
+          try {
+            if ((await sendPush(sub, payload, vapid, PUSH_SUBJECT)) === 'gone') {
+              await deleteDoc(base, token, `pushSubscriptions/${encodeURIComponent(sub.docId)}`);
+              deleted = true;
+              gone++;
+            } else sentMoves++;
+          } catch (e) {
+            console.warn(`Notifica mosse non inviata: ${e.message}`);
+          }
+        }
+      }
+      if (!deleted && wantsCronaca && cronacaPayload) {
+        try {
+          if ((await sendPush(sub, cronacaPayload, vapid, PUSH_SUBJECT)) === 'gone') {
+            await deleteDoc(base, token, `pushSubscriptions/${encodeURIComponent(sub.docId)}`);
+            gone++;
+          } else sentCronaca++;
+        } catch (e) {
+          console.warn(`Notifica cronaca non inviata: ${e.message}`);
+        }
       }
     }
-    console.log(`Notifiche: ${news.length} partite con novità, ${sent} inviate, ${gone} iscrizioni scadute tolte.`);
+    console.log(
+      `Notifiche: ${news.length} partite con novità (${sentMoves} inviate), ${chronicle.events.length} novità cronaca (${sentCronaca} inviate), ${gone} iscrizioni scadute tolte.`
+    );
   } else if (!prev) {
-    console.log('Notifiche: primo giro, stato delle partite registrato senza inviare nulla.');
+    console.log('Notifiche: primo giro, stato registrato senza inviare nulla.');
   }
-  if (!sameState(prev, state)) await setDoc(base, token, 'private/push', state);
+  const nextState = { games: state.games, chronicle: chronicle.state };
+  if (!sameState(prev, nextState)) await setDoc(base, token, 'private/push', nextState);
 }
 
 // The organizer's notifications, to their devices (private/organizerPush, written by the organizer area),
@@ -304,17 +342,27 @@ async function main() {
   // (private/syncStatus, src/lib/syncHealth.ts): a sync that stops is seen, not only guessed
   try {
     const games = await run(base, token);
-    // With the notifications on, how many devices get them (Impostazioni → Avvisi delle mosse): a count
-    // that fails does not stop the run, the last one stays. Not in the log: the repository is public
+    // With notifications on, count devices per channel (Impostazioni → Avvisi): a count failure
+    // does not stop the run, the previous numbers stay. Not logged: the repository is public.
     let pushDevices;
+    let cronacaPushDevices;
     if (process.env.VAPID_PRIVATE_KEY?.trim()) {
       try {
-        pushDevices = await countDocs(base, token, 'pushSubscriptions');
+        const [total, movesOff, cronacaOn] = await Promise.all([
+          countDocs(base, token, 'pushSubscriptions'),
+          countDocs(base, token, 'pushSubscriptions', { field: 'moves', value: false }),
+          countDocs(base, token, 'pushSubscriptions', { field: 'cronaca', value: true }),
+        ]);
+        pushDevices = Math.max(0, total - movesOff);
+        cronacaPushDevices = cronacaOn;
       } catch (e) {
         console.warn(`Dispositivi iscritti non contati: ${e.message}`);
       }
     }
-    await patchFields(base, token, 'private/syncStatus', { at: new Date().toISOString(), ...(pushDevices !== undefined ? { pushDevices, pushDevicesAt: new Date().toISOString() } : {}) });
+    await patchFields(base, token, 'private/syncStatus', {
+      at: new Date().toISOString(),
+      ...(pushDevices !== undefined ? { pushDevices, cronacaPushDevices, pushDevicesAt: new Date().toISOString() } : {}),
+    });
     // The analysis job of the workflow (scripts/analyse-games.mjs) runs only when a game waits for it
     const waiting = games.filter((g) => needsAnalysis(g, gameIdOf)).length;
     if (waiting > 0) console.log(`Partite da analizzare: ${waiting}.`);

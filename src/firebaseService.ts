@@ -246,8 +246,15 @@ export function subscribeToSyncStatus(onUpdate: (status: SyncStatus | null) => v
       if (!snap.exists()) return onUpdate(null);
       const d = snap.data();
       const str = (v: unknown) => (typeof v === "string" ? v : undefined);
-      const count = typeof d.pushDevices === "number" && Number.isInteger(d.pushDevices) && d.pushDevices >= 0 ? d.pushDevices : undefined;
-      onUpdate({ at: str(d.at), errorAt: str(d.errorAt), error: str(d.error), pushDevices: count, pushDevicesAt: str(d.pushDevicesAt) });
+      const countOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined);
+      onUpdate({
+        at: str(d.at),
+        errorAt: str(d.errorAt),
+        error: str(d.error),
+        pushDevices: countOf(d.pushDevices),
+        cronacaPushDevices: countOf(d.cronacaPushDevices),
+        pushDevicesAt: str(d.pushDevicesAt),
+      });
     },
     (err) => console.warn("Lettura dello stato della sincronizzazione automatica non riuscita:", err)
   );

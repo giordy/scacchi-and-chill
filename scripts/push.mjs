@@ -48,7 +48,10 @@ export function movesNews(games, states, prev) {
 }
 
 // Whether the state to keep is the one already kept (then it is not written again)
-export const sameState = (prev, next) => Boolean(prev) && JSON.stringify(prev.games ?? {}) === JSON.stringify(next.games);
+export const sameState = (prev, next) =>
+  Boolean(prev) &&
+  JSON.stringify(prev.games ?? {}) === JSON.stringify(next.games ?? {}) &&
+  JSON.stringify(prev.chronicle ?? null) === JSON.stringify(next.chronicle ?? null);
 
 function resultText(item, nameOf) {
   if (item.winner) return `vince ${nameOf(item.winner === 'white' ? item.white : item.black)} (${item.winner === 'white' ? '1-0' : '0-1'})`;
@@ -76,6 +79,163 @@ export function notificationFor(news, nameOf, skip, seen) {
   if (mine.length > MAX_LINES) lines.push(`e altre ${mine.length - MAX_LINES}`);
   const ended = mine.filter((n) => n.ended).length;
   return { title: ended === mine.length ? `${mine.length} partite finite` : `Si muove in ${mine.length} partite`, body: lines.join('\n'), hash: '#/partite' };
+}
+
+// ---- Cronaca: low-noise highlight notifications (#/cronaca) ----
+
+function pointsText(pts) {
+  const whole = Math.floor(pts);
+  const half = pts - whole >= 0.5;
+  const label = pts === 1 ? 'punto' : 'punti';
+  return `${half ? (whole === 0 ? '½' : `${whole}½`) : String(whole)} ${label}`;
+}
+
+function scoredOutcome(g, states, idOf) {
+  if (g.decision?.result) return { result: g.decision.result, at: Number(g.decision.at) || 0 };
+  const id = idOf ? idOf(g.url) : g.id;
+  const s = BY_ORGANIZER.has(g.lichess?.status) ? g.lichess : (id && states[id]) || g.lichess;
+  if (!s || !isFinal(s) || UNPLAYED.has(s.status)) return null;
+  const result = s.status === 'doubleLoss' ? '0-0' : s.winner === 'white' ? '1-0' : s.winner === 'black' ? '0-1' : '1/2-1/2';
+  return { result, at: Number(s.lastMoveAt) || Number(g.createdAt) || 0 };
+}
+
+// High-signal chronicle events since the previous sync run, and the next state to persist in
+// private/push.chronicle. On the first run (no prev.chronicle) or after a season change, only
+// records the snapshot so turning notifications on never replays old events.
+export function chronicleNews(tournament, games, states, prev, idOf) {
+  const season = String(tournament?.season ?? '');
+  const lower = (h) => String(h).toLowerCase();
+  const schedule = Array.isArray(tournament?.schedule) ? tournament.schedule : [];
+  const names = new Set([...schedule.map((m) => String(m.round)), ...games.map((g) => String(g.round))]);
+  const allRounds = [...names].sort(byRound);
+
+  const startedRounds = [];
+  const endedRounds = [];
+  const finished = [];
+
+  for (const r of allRounds) {
+    const scheduled = schedule.filter((m) => String(m.round) === r);
+    const created = games.filter((g) => String(g.round) === r && g.url);
+    if (created.length > 0) startedRounds.push(r);
+    let doneCount = 0;
+    for (const g of created) {
+      const out = scoredOutcome(g, states, idOf);
+      if (out) {
+        doneCount++;
+        finished.push({ round: r, white: lower(g.white), black: lower(g.black), result: out.result, at: out.at, key: `${r}|${lower(g.white)}|${lower(g.black)}` });
+      }
+    }
+    const expected = scheduled.length > 0 ? scheduled.length : created.length;
+    if (expected > 0 && created.length >= expected && doneCount === created.length) endedRounds.push(r);
+  }
+
+  // Standings (sole leader only, with > 0 points)
+  const pts = new Map();
+  const addPts = (h, v) => pts.set(h, (pts.get(h) ?? 0) + v);
+  for (const g of finished) {
+    if (g.result === '1-0') {
+      addPts(g.white, 1);
+      addPts(g.black, 0);
+    } else if (g.result === '0-1') {
+      addPts(g.white, 0);
+      addPts(g.black, 1);
+    } else if (g.result === '1/2-1/2') {
+      addPts(g.white, 0.5);
+      addPts(g.black, 0.5);
+    }
+  }
+  const ranked = [...pts.entries()].sort((a, b) => b[1] - a[1]);
+  const leader = ranked.length > 0 && ranked[0][1] > 0 && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : null;
+  const leaderPoints = leader ? ranked[0][1] : 0;
+
+  // Current winning streaks (3+ consecutive wins)
+  finished.sort((a, b) => byRound(a.round, b.round) || a.at - b.at || a.key.localeCompare(b.key));
+  const curStreak = new Map();
+  for (const g of finished) {
+    if (g.result === '1-0') {
+      curStreak.set(g.white, (curStreak.get(g.white) ?? 0) + 1);
+      curStreak.set(g.black, 0);
+    } else if (g.result === '0-1') {
+      curStreak.set(g.black, (curStreak.get(g.black) ?? 0) + 1);
+      curStreak.set(g.white, 0);
+    } else {
+      curStreak.set(g.white, 0);
+      curStreak.set(g.black, 0);
+    }
+  }
+  const streaks = Object.fromEntries([...curStreak.entries()].filter(([, n]) => n >= 3).sort(([a], [b]) => a.localeCompare(b)));
+
+  const withdrawals = [...new Set((tournament?.withdrawals ?? []).map((w) => lower(w?.handle ?? '')).filter(Boolean))].sort();
+  const seasonEnded = allRounds.length > 0 && endedRounds.length === allRounds.length;
+
+  const state = { season, rounds: startedRounds, endedRounds, leader, streaks, withdrawals, seasonEnded };
+  const before = prev?.chronicle;
+  if (!before || before.season !== season) return { events: [], state };
+
+  const events = [];
+  const prevRounds = new Set(before.rounds ?? []);
+  const prevEnded = new Set(before.endedRounds ?? []);
+  const prevWithdrawals = new Set(before.withdrawals ?? []);
+
+  for (const r of startedRounds) {
+    if (!prevRounds.has(r)) events.push({ kind: 'round', round: r });
+  }
+  if (seasonEnded && !before.seasonEnded) {
+    events.push({ kind: 'end', leader, points: leaderPoints });
+  } else {
+    for (const r of endedRounds) {
+      if (!prevEnded.has(r)) events.push({ kind: 'roundEnd', round: r });
+    }
+  }
+  if (leader && leader !== before.leader && !(seasonEnded && !before.seasonEnded)) {
+    events.push({ kind: 'leader', handle: leader, points: leaderPoints });
+  }
+  for (const [handle, count] of Object.entries(streaks)) {
+    if (count > (before.streaks?.[handle] ?? 0)) events.push({ kind: 'streak', handle, count });
+  }
+  for (const handle of withdrawals) {
+    if (!prevWithdrawals.has(handle)) events.push({ kind: 'withdrawal', handle });
+  }
+
+  return { events, state };
+}
+
+function chronicleLine(ev, nameOf) {
+  switch (ev.kind) {
+    case 'round':
+      return `⚔️ Inizia il Turno ${ev.round}`;
+    case 'roundEnd':
+      return `🏁 Turno ${ev.round} concluso`;
+    case 'leader':
+      return `👑 ${nameOf(ev.handle)} va in testa da solo (${pointsText(ev.points)})`;
+    case 'streak':
+      return `🔥 ${nameOf(ev.handle)}: ${ev.count} vittorie di fila`;
+    case 'withdrawal':
+      return `👋 ${nameOf(ev.handle)} lascia il torneo`;
+    case 'end':
+      return ev.leader ? `🏆 Stagione conclusa: vince ${nameOf(ev.leader)} (${pointsText(ev.points)})` : '🏁 Stagione conclusa';
+    default:
+      return '';
+  }
+}
+
+export function chronicleNotification(events, nameOf) {
+  if (!events || events.length === 0) return null;
+  if (events.length === 1) {
+    const ev = events[0];
+    const titles = {
+      round: `Turno ${ev.round} al via`,
+      roundEnd: `Turno ${ev.round} concluso`,
+      leader: 'Cambio in testa',
+      streak: 'Serie di vittorie',
+      withdrawal: 'Ritiro dal torneo',
+      end: 'Stagione conclusa',
+    };
+    return { title: `Cronaca · ${titles[ev.kind] ?? 'Novità'}`, body: chronicleLine(ev, nameOf), hash: '#/cronaca', tag: 'cronaca' };
+  }
+  const lines = events.slice(0, MAX_LINES).map((e) => chronicleLine(e, nameOf)).filter(Boolean);
+  if (events.length > MAX_LINES) lines.push(`e altre ${events.length - MAX_LINES}`);
+  return { title: 'Novità nella cronaca', body: lines.join('\n'), hash: '#/cronaca', tag: 'cronaca' };
 }
 
 // ---- Web Push ----
