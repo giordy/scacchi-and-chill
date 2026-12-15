@@ -58,7 +58,7 @@ describe('bulletin with a recreated link', () => {
     const recreated: HistoryGame = { round: '3', white: 'carla', black: 'dario', url: 'https://lichess.org/cccccccc', createdAt: now - DAY };
     const b = buildBulletin({ round: '3', games: [old, recreated], states: {}, history: [old, recreated], config, expiryDays: 2, now, random: () => 0 });
     const text = typeof b === 'string' ? b : (b as { text: string }).text ?? JSON.stringify(b);
-    expect(text).toContain('Link scaduto: la sfida va ricreata');
+    expect(text).toContain('🔁 *Anna* – *Bruno*: link scaduto');
     expect(text).toMatch(/Da accettare entro [^\n]*Carla–Dario/);
     expect(text).not.toMatch(/Da accettare entro [^\n]*Anna–Bruno/);
   });

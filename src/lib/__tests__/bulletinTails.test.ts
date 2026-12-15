@@ -42,22 +42,22 @@ describe('the weekly bulletin with an earlier round still open', () => {
   const states = { r3bbbbbb: started('r3bbbbbb', 45), r4aaaaaa: started('r4aaaaaa', 10) };
   const b = buildBulletin({ round: '4', games: r4, states, history, config, expiryDays: 2, now: NOW, random: first });
 
-  it('tells the new round first and the earlier one in short at its bottom', () => {
+  it('tells the new round first and only the open games of the earlier round at its bottom', () => {
     expect(b.isComplete).toBe(false);
     expect(b.tails).toEqual(['3']);
-    expect(b.text).toContain('📊 *Aggiornamento Turno 4*');
+    expect(b.text).toContain('📊 *Aggiornamento Turno 4*\n1 finita · 1 in corso');
     expect(b.text).toContain(
-      '🔚 *Coda del Turno 3* (chiuso lunedì 7 dicembre)\n' +
-        '✅ Elena – Fabio *(1-0)*\n' +
-        '♟️ Anna – Carla: in corso (più di 20 mosse)\n' +
-        '✅ Bruno – Dario *(½-½)*'
+      '🔚 *Ancora in corso dal Turno 3* (chiuso lunedì 7 dicembre)\n' +
+        '♟️ Anna – Carla\n' +
+        '   più di 20 mosse'
     );
-    // under the new round's games, above the one summary, which is the new round's
-    expect(b.text.indexOf('*Carla* ⚪ vs *Elena* ⚫')).toBeLessThan(b.text.indexOf('🔚'));
-    expect(b.text.indexOf('🔚')).toBeLessThan(b.text.indexOf('📋 *1 finita · 1 in corso*'));
-    // one header, one summary, the site once
+    // finished games of the earlier round are omitted from the tail
+    expect(b.text).not.toContain('Elena – Fabio');
+    expect(b.text).not.toContain('Bruno – Dario');
+    // under the new round's games
+    expect(b.text.indexOf('✅ *Carla* – *Elena* *(0-1)*')).toBeLessThan(b.text.indexOf('🔚'));
+    // one header, the site once
     expect(b.text.match(/📊/g)).toHaveLength(1);
-    expect(b.text.match(/📋/g)).toHaveLength(1);
     expect(b.text.split(defaultConfig.statusPhrases.infoLine!)).toHaveLength(2);
   });
 
@@ -67,33 +67,34 @@ describe('the weekly bulletin with an earlier round still open', () => {
       { round: '3', white: 'bruno', black: 'dario', url: url('r3eeeeee'), createdAt: NOW - 3600e3 },
     ];
     const t = buildBulletin({ round: '4', games: r4, states: {}, history: [...tail, ...r4], config, expiryDays: 2, now: NOW, random: first }).text;
-    expect(t).toContain('🔁 Anna – Carla: link scaduto, la sfida va ricreata');
-    expect(t).toMatch(/🔗 Bruno – Dario: sfida da accettare entro \w+ \d+\/\d+ alle \d\d:\d\d/);
+    expect(t).toContain('🔁 Anna – Carla: link scaduto');
+    expect(t).toMatch(/🔗 Bruno – Dario: da accettare entro \w+ \d+\/\d+ alle \d\d:\d\d/);
   });
 
   it('leaves out an earlier round once its games are over', () => {
     const over = { ...states, r3bbbbbb: finished('r3bbbbbb', 'black') };
     const o = buildBulletin({ round: '4', games: r4, states: over, history, config, expiryDays: 2, now: NOW, random: first });
     expect(o.tails).toEqual([]);
-    expect(o.text).not.toContain('Coda del Turno');
+    expect(o.text).not.toContain('Ancora in corso dal Turno');
   });
 
-  it('tells a tail round without an end, and a result decided by the organizer', () => {
+  it('tells a tail round without an end and omits games decided by the organizer as already done', () => {
     const decided = applyWithdrawals([{ ...r3[0], decision: { result: '0-1', at: NOW } }, r3[1], ...r4], []);
     const d = buildBulletin({ round: '4', games: decided.filter((g) => g.round === '4'), states, history: decided, config: { ...config, tournament: { title: 'T', season: 'S', description: '' } }, expiryDays: 2, now: NOW, random: first });
-    expect(d.text).toContain("🔚 *Coda del Turno 3*\n⚖️ Elena – Fabio *(0-1)*, deciso dall'organizzatore");
+    expect(d.text).toContain('🔚 *Ancora in corso dal Turno 3*\n♟️ Anna – Carla\n   più di 20 mosse');
+    expect(d.text).not.toContain('Elena – Fabio');
   });
 });
 
 describe('the message of the end of an earlier round', () => {
-  it('speaks of its round only, and says which later games the table already counts', () => {
+  it('speaks of its round only, and says which later games the standings already count', () => {
     const states = { r3bbbbbb: finished('r3bbbbbb', 'white'), r4aaaaaa: started('r4aaaaaa', 10) };
     const e = buildBulletin({ round: '3', games: r3, states, history, config, expiryDays: 2, now: NOW, random: first });
     expect(e.isComplete).toBe(true);
     expect(e.tails).toEqual([]);
     expect(e.text).toContain('🏁 *Turno 3 concluso!*');
-    expect(e.text).toContain('📈 *Classifica dopo il Turno 3* (con 1 partita già finita del Turno 4)\n');
-    expect(e.text).not.toContain('Anna* ⚪ vs *Bruno');
+    expect(e.text).toContain('🥇 In testa Elena con 2 punti.\nSegue Anna a 1.\n_(con 1 partita già finita del Turno 4)_');
+    expect(e.text).not.toContain('*Anna* – *Bruno*');
   });
 });
 

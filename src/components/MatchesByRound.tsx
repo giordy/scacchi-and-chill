@@ -19,6 +19,7 @@ import { OpeningFamily, playsFamily } from '../lib/masterOpening';
 import { recentMove } from '../lib/live';
 import { formatRoundEnd, roundExpired } from '../lib/roundDeadline';
 import { analysisOf, analysisPending, hasMoments } from '../lib/analysis';
+import { studySearchUrl } from '../lib/bulletin';
 
 export interface MasterTag {
   family: OpeningFamily;
@@ -368,7 +369,17 @@ function MatchCard({
         : [
             fresh,
             forfeit ? "Vittoria a tavolino" : decided ? "Deciso dall'organizzatore" : "",
-            family && <span title={opening}>{family}</span>,
+            family && (
+              <a
+                href={studySearchUrl(family)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="opening-study-link"
+                title={`${opening} — studi su Lichess`}
+              >
+                {family}
+              </a>
+            ),
             moves,
           ];
   const lichess = game.url && !forfeit && !decided;

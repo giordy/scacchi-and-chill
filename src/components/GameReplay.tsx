@@ -4,6 +4,7 @@ import { ColorDot } from './PresenceDot';
 import { KeyMoments } from './KeyMoments';
 import { GameAnalysis } from '../types';
 import { hasMoments } from '../lib/analysis';
+import { studySearchUrl } from '../lib/bulletin';
 
 // Animated replay of a finished game, as Lichess renders it (Staunty pieces, as on this site)
 export const replayGifUrl = (gameId: string) =>
@@ -41,6 +42,7 @@ export function GameReplay({
   ending,
   toMoments = false,
   subtitle,
+  opening,
   shareUrl,
   ongoing = false,
   loadingMoments = false,
@@ -57,6 +59,8 @@ export function GameReplay({
   toMoments?: boolean;
   // Under the title: the season and the round
   subtitle?: string;
+  // Opening name from Lichess, linked to popular Lichess studies
+  opening?: string;
   // The game's own address on the site, for "Condividi" (lib/routes.ts gameHref)
   shareUrl?: string;
   // Still on the board: no animation (it would show the position the site keeps hidden)
@@ -73,6 +77,7 @@ export function GameReplay({
   // A study chapter GIF has no names around the board: they come from the title
   const study = !!studyChapterOf(url);
   const players = study ? playersFromTitle(title) : undefined;
+  const openingFamily = !ongoing && opening ? opening.split(':')[0].trim() : '';
 
   useEffect(() => {
     const d = dialog.current;
@@ -119,7 +124,23 @@ export function GameReplay({
         <div className="replay-head">
           <span className="replay-title">
             <strong>{title}</strong>
-            {subtitle && <span className="replay-subtitle">{subtitle}</span>}
+            {(subtitle || openingFamily) && (
+              <span className="replay-subtitle">
+                {subtitle}
+                {subtitle && openingFamily ? ' · ' : ''}
+                {openingFamily && (
+                  <a
+                    href={studySearchUrl(openingFamily)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="opening-study-link"
+                    title={`${opening} — studi su Lichess`}
+                  >
+                    {openingFamily}
+                  </a>
+                )}
+              </span>
+            )}
           </span>
           <button type="button" className="replay-close" aria-label="Chiudi" onClick={() => dialog.current?.close()}>
             ✕

@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MatchesByRound } from '../MatchesByRound';
+import { GameReplay } from '../GameReplay';
 import { summitKey } from '../../lib/summit';
 import { HistoryGame } from '../../types';
 
@@ -137,9 +138,24 @@ describe('MatchesByRound', () => {
     expect(html).toContain('Scontro al vertice: 1° contro 2° in classifica a inizio turno.');
   });
 
-  it('shows the family of the opening, the whole name on hover', () => {
+  it('links the opening family to Lichess studies, with the full name on hover', () => {
     const named: HistoryGame = { ...games[0], lichess: { ...games[0].lichess!, opening: { name: "Italian Game: Two Knights Defense" } } as any };
     const html = renderToStaticMarkup(<MatchesByRound games={[named]} gameStates={{}} nameOf={nameOf} />);
-    expect(html).toContain('<span title="Italian Game: Two Knights Defense">Italian Game</span>');
+    expect(html).toContain(
+      '<a href="https://lichess.org/study/search?q=Italian+Game&amp;order=popular" target="_blank" rel="noopener noreferrer" class="opening-study-link" title="Italian Game: Two Knights Defense — studi su Lichess">Italian Game</a>'
+    );
+  });
+
+  it('links the opening family to Lichess studies in the replay dialog', () => {
+    const html = renderToStaticMarkup(
+      <GameReplay url="https://lichess.org/aaaaaaaa" title="Anna – Bruno" subtitle="Turno 1" opening="Caro-Kann Defense: Advance Variation" onClose={() => {}} />
+    );
+    expect(html).toContain('Turno 1 · <a href="https://lichess.org/study/search?q=Caro-Kann+Defense&amp;order=popular"');
+    expect(html).toContain('title="Caro-Kann Defense: Advance Variation — studi su Lichess">Caro-Kann Defense</a>');
+    // Not shown while the game is ongoing
+    const live = renderToStaticMarkup(
+      <GameReplay url="https://lichess.org/aaaaaaaa" title="Anna – Bruno" subtitle="Turno 1" opening="Caro-Kann Defense" ongoing onClose={() => {}} />
+    );
+    expect(live).not.toContain('Caro-Kann Defense');
   });
 });

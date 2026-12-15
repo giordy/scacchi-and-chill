@@ -24,6 +24,8 @@ export interface FoundGame {
   analysis?: GameAnalysis;
   // Finished, its analysis on its way (this season's games only)
   pending?: boolean;
+  // Opening name from Lichess, when known (finished games)
+  opening?: string;
 }
 
 const ONGOING = new Set(['created', 'started']);
@@ -51,6 +53,7 @@ export function findGame(
       decided,
       analysis: decided ? undefined : analysisOf(current),
       pending: !decided && !!s && !ONGOING.has(s.status) && analysisPending(current, s),
+      opening: !decided && !!s && !ONGOING.has(s.status) ? s.opening?.name : undefined,
     };
   }
   // The newest season first: a game id is unique on Lichess, but an archive restored twice is not
@@ -70,6 +73,7 @@ export function findGame(
       ending: { status: g.status, winner: winnerOf(g.result) },
       ongoing: false,
       decided: byOrganizer(g.status) || g.status === 'forfeit',
+      opening: byOrganizer(g.status) || g.status === 'forfeit' ? undefined : g.opening,
     };
   }
   return undefined;

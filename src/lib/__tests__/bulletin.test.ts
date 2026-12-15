@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leaderLine, pillsburyLine, scudettoLine, roundDeadline, roundSummary, standingsBlock, studySearchUrl } from '../bulletin';
+import { chasersLine, leaderLine, pillsburyLine, scudettoLine, roundDeadline, roundSummary, standingsBlock, studySearchUrl } from '../bulletin';
 import { PillsburyRace, Trend } from '../pillsbury';
 import { PlayerStanding } from '../standings';
 
@@ -62,6 +62,30 @@ describe('leaderLine', () => {
 
   it('says nothing before any point', () => {
     expect(leaderLine([s('Anna', 0)])).toBe('');
+  });
+});
+
+describe('chasersLine', () => {
+  const s = (name: string, points: number, sb = 0, won = 0): PlayerStanding => ({
+    handle: name.toLowerCase(),
+    name,
+    played: 1,
+    won,
+    drawn: 0,
+    lost: 0,
+    points,
+    sb,
+  });
+
+  it('names one chaser, up to three tied chasers, or counts more than three', () => {
+    expect(chasersLine([s('Anna', 3.5), s('Bruno', 2.5), s('Carla', 1)])).toBe('Segue Bruno a 2½.');
+    expect(chasersLine([s('Anna', 3.5), s('Bruno', 2.5), s('Carla', 2.5), s('Dario', 1)])).toBe('Seguono Bruno e Carla a 2½.');
+    expect(chasersLine([s('Anna', 3), s('B', 2), s('C', 2), s('D', 2), s('E', 2)])).toBe('Seguono in 4 a 2.');
+  });
+
+  it('is empty when nobody behind the leader has points', () => {
+    expect(chasersLine([s('Anna', 1), s('Bruno', 0)])).toBe('');
+    expect(chasersLine([s('Anna', 0)])).toBe('');
   });
 });
 
