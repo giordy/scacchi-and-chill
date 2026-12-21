@@ -4257,11 +4257,256 @@
       "white": "drake097"
     },
     {
+      "analysis": {
+        "at": "2026-12-20T20:51:57.858Z",
+        "best": [
+          {
+            "after": 49,
+            "color": "white",
+            "fen": "r2qkb1r/ppp2ppp/4pn2/8/1nbP4/P1N1PN2/1P1B1PPP/2RQK2R w Kkq - 0 10",
+            "gain": 3,
+            "gap": 32,
+            "move": {
+              "capture": "n",
+              "piece": "p",
+              "to": "b4"
+            },
+            "ply": 19,
+            "san": "axb4",
+            "uci": "a3b4"
+          },
+          {
+            "after": 93,
+            "color": "black",
+            "fen": "R5k1/1Qp2pp1/3bp3/7p/3P1N2/1pr1P1P1/2q2P1P/6K1 b - - 1 32",
+            "gap": 42,
+            "move": {
+              "piece": "k",
+              "to": "h7"
+            },
+            "ply": 64,
+            "san": "Kh7",
+            "uci": "g8h7"
+          }
+        ],
+        "chances": [],
+        "curve": [
+          53,
+          52,
+          52,
+          52,
+          56,
+          52,
+          55,
+          54,
+          62,
+          53,
+          53,
+          51,
+          54,
+          53,
+          56,
+          55,
+          55,
+          49,
+          49,
+          49,
+          52,
+          44,
+          58,
+          53,
+          53,
+          49,
+          70,
+          54,
+          88,
+          53,
+          52,
+          51,
+          57,
+          58,
+          57,
+          48,
+          51,
+          48,
+          52,
+          49,
+          50,
+          47,
+          47,
+          47,
+          47,
+          33,
+          43,
+          28,
+          27,
+          27,
+          27,
+          15,
+          19,
+          14,
+          14,
+          11,
+          21,
+          10,
+          13,
+          10,
+          12,
+          11,
+          13,
+          8,
+          7,
+          6,
+          7,
+          4,
+          4,
+          3,
+          2,
+          0,
+          0
+        ],
+        "engine": "Stockfish 19",
+        "id": "wb1VXPqP",
+        "missed": [],
+        "nodes": 600000,
+        "phases": {
+          "end": 54,
+          "middle": 22
+        },
+        "promotions": [],
+        "swings": 3,
+        "turns": [
+          {
+            "after": 12,
+            "before": 46,
+            "bestMove": {
+              "castle": true,
+              "piece": "k",
+              "to": "g8"
+            },
+            "bestSan": "O-O",
+            "bestUci": "e8g8",
+            "color": "black",
+            "fen": "r2qk2r/2p2ppp/p2bp3/1p1nN3/1PbP4/4P3/1P1BNPPP/2RQR1K1 b kq - 5 14",
+            "move": {
+              "capture": "p",
+              "piece": "n",
+              "to": "b4"
+            },
+            "ply": 28,
+            "reply": {
+              "capture": "b",
+              "piece": "r",
+              "played": false,
+              "san": "Rxc4",
+              "to": "c4"
+            },
+            "san": "Nxb4",
+            "uci": "d5b4"
+          },
+          {
+            "after": 53,
+            "before": 88,
+            "bestMove": {
+              "capture": "b",
+              "piece": "r",
+              "to": "c4"
+            },
+            "bestSan": "Rxc4",
+            "bestUci": "c1c4",
+            "color": "white",
+            "fen": "r2qk2r/2p2ppp/p2bp3/1p2N3/1nbP4/4P3/1P1BNPPP/2RQR1K1 w kq - 0 15",
+            "gain": 2,
+            "move": {
+              "capture": "n",
+              "piece": "b",
+              "to": "b4"
+            },
+            "ply": 29,
+            "reply": {
+              "capture": "b",
+              "piece": "b",
+              "played": true,
+              "san": "Bxb4",
+              "to": "b4"
+            },
+            "san": "Bxb4",
+            "uci": "d2b4"
+          },
+          {
+            "after": 28,
+            "before": 43,
+            "bestMove": {
+              "piece": "q",
+              "to": "c6"
+            },
+            "bestSan": "Qc6",
+            "bestUci": "c4c6",
+            "color": "white",
+            "fen": "r4rk1/2p2pp1/3bp3/p4q1p/1pQP4/1P2P1P1/5P1P/2RRN1K1 w - - 2 24",
+            "move": {
+              "piece": "n",
+              "to": "g2"
+            },
+            "ply": 47,
+            "reply": {
+              "piece": "p",
+              "played": true,
+              "san": "a4",
+              "to": "a4"
+            },
+            "san": "Ng2",
+            "uci": "e1g2"
+          }
+        ],
+        "v": 5
+      },
       "black": "battimat",
       "createdAt": 1797145044117,
       "lichess": {
+        "createdAt": 1797159105038,
+        "daysPerTurn": 2,
+        "division": {
+          "end": 54,
+          "middle": 22
+        },
         "id": "wb1VXPqP",
-        "status": "started"
+        "lastFen": "R7/2p2ppk/4p3/1Q5p/3P1P2/1p3qP1/5P1P/2r3K1 w - - 5 1",
+        "lastMove": "c3c1",
+        "lastMoveAt": 1797799243123,
+        "moves": "d4 d5 c4 Nf6 Nc3 Nc6 Nf3 Bf5 e3 e6 Bd2 Nb4 Rc1 dxc4 Bxc4 Bd3 a3 Bxc4 axb4 a6 Ne2 b5 O-O Bd6 Re1 Nd5 Ne5 Nxb4 Bxb4 Bxb4 Rf1 Bxe2 Qxe2 Bd6 Rfd1 O-O g3 b4 Qc4 Qg5 Nd3 a5 b3 h5 Ne1 Qf5 Ng2 a4 bxa4 Rxa4 Ra1 Rfa8 Rxa4 Rxa4 Qc6 Ra3 Nf4 Rc3 Qb7 Qc2 Ra1 b3 Ra8+ Kh7 Qb5 Bxf4 exf4 Qd1+ Kg2 Qf3+ Kg1 Rc1+",
+        "opening": {
+          "eco": "D06",
+          "name": "Queen's Gambit Declined: Marshall Defense",
+          "ply": 4
+        },
+        "perf": "correspondence",
+        "players": {
+          "black": {
+            "provisional": true,
+            "rating": 1822,
+            "ratingDiff": 55,
+            "user": {
+              "id": "battimat",
+              "name": "battimat"
+            }
+          },
+          "white": {
+            "provisional": true,
+            "rating": 2005,
+            "ratingDiff": -179,
+            "user": {
+              "id": "frasal",
+              "name": "frasal"
+            }
+          }
+        },
+        "rated": true,
+        "source": "friend",
+        "speed": "correspondence",
+        "status": "resign",
+        "variant": "standard",
+        "winner": "black"
       },
       "round": "5",
       "url": "https://lichess.org/game/wb1VXPqP",
