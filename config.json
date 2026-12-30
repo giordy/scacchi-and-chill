@@ -19,7 +19,7 @@
     }
   },
   "roundMessage": {
-    "challengeName": "Turno {round}",
+    "challengeName": "Scacchi & Chill – Turno {round}",
     "typeLabels": {
       "rated": "classificate",
       "casual": "amichevoli"
