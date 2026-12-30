@@ -1532,7 +1532,7 @@ a.match-action.match-accept {
   padding: 0 11px;
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   font-size: 13px;
   white-space: nowrap;
 }
