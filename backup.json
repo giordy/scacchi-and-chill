@@ -4041,11 +4041,280 @@
       "white": "giords"
     },
     {
+      "analysis": {
+        "at": "2026-12-29T16:22:47.949Z",
+        "best": [
+          {
+            "after": 86,
+            "color": "white",
+            "fen": "r2q1rk1/1pp2pbp/p1np1pp1/3P4/4P1bP/2NQ1N2/PPP2PP1/2KR1B1R w - - 0 11",
+            "gain": 2,
+            "gap": 31,
+            "move": {
+              "capture": "n",
+              "piece": "p",
+              "to": "c6"
+            },
+            "ply": 21,
+            "san": "dxc6",
+            "uci": "d5c6"
+          }
+        ],
+        "chances": [],
+        "curve": [
+          53,
+          50,
+          54,
+          50,
+          55,
+          54,
+          55,
+          52,
+          52,
+          50,
+          51,
+          48,
+          51,
+          26,
+          55,
+          41,
+          73,
+          75,
+          89,
+          80,
+          86,
+          86,
+          86,
+          82,
+          89,
+          90,
+          89,
+          90,
+          93,
+          94,
+          93,
+          92,
+          93,
+          92,
+          93,
+          93,
+          93,
+          93,
+          93,
+          93,
+          94,
+          93,
+          93,
+          92,
+          93,
+          90,
+          91,
+          90,
+          91,
+          91,
+          92,
+          91,
+          91,
+          91,
+          94,
+          94,
+          94,
+          93,
+          94,
+          92,
+          93,
+          91,
+          92,
+          91,
+          94,
+          93,
+          94,
+          93,
+          94,
+          93,
+          93,
+          93,
+          94,
+          91,
+          92,
+          91,
+          93,
+          92,
+          93,
+          92,
+          94,
+          93,
+          93,
+          94,
+          94,
+          92,
+          93,
+          92,
+          93,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "engine": "Stockfish 19",
+        "finish": {
+          "color": "black",
+          "fen": "6kb/5p1p/2p4P/p1p2PpQ/P1P1P1P1/1rN5/3q4/K7 b - - 1 49",
+          "move": {
+            "capture": "n",
+            "check": true,
+            "piece": "b",
+            "to": "c3"
+          },
+          "ply": 98,
+          "san": "Bxc3#",
+          "uci": "h8c3"
+        },
+        "id": "xeCagUD8",
+        "missed": [],
+        "nodes": 600000,
+        "phases": {
+          "end": 94,
+          "middle": 20
+        },
+        "promotions": [],
+        "swings": 3,
+        "turns": [
+          {
+            "after": 26,
+            "before": 51,
+            "bestMove": {
+              "piece": "p",
+              "to": "h5"
+            },
+            "bestSan": "h5",
+            "bestUci": "h4h5",
+            "color": "white",
+            "fen": "r1bq1rk1/ppp1ppbp/2np1np1/6B1/3P3P/2NQ1N2/PPP1PPP1/R3KB1R w KQ - 1 7",
+            "move": {
+              "castle": true,
+              "piece": "k",
+              "to": "c1"
+            },
+            "ply": 13,
+            "reply": {
+              "piece": "n",
+              "played": false,
+              "san": "Ng4",
+              "to": "g4"
+            },
+            "san": "O-O-O",
+            "uci": "e1c1"
+          },
+          {
+            "after": 27,
+            "before": 59,
+            "bestMove": {
+              "piece": "n",
+              "to": "g4"
+            },
+            "bestSan": "Ng4",
+            "bestUci": "f6g4",
+            "color": "black",
+            "fen": "r1bq1rk1/1pp1ppbp/p1np1np1/3P2B1/7P/2NQ1N2/PPP1PPP1/2KR1B1R b - - 0 8",
+            "move": {
+              "piece": "b",
+              "to": "f5"
+            },
+            "ply": 16,
+            "reply": {
+              "piece": "p",
+              "played": true,
+              "san": "e4",
+              "to": "e4"
+            },
+            "san": "Bf5",
+            "uci": "c8f5"
+          },
+          {
+            "after": 0,
+            "before": 93,
+            "bestMove": {
+              "piece": "r",
+              "to": "h3"
+            },
+            "bestSan": "Rh3",
+            "bestUci": "h5h3",
+            "color": "white",
+            "fen": "1r4kb/1r3p1p/2p2p1P/p1p2PpR/P1P1PqP1/RPNQ4/1K1N4/8 w - - 3 45",
+            "gain": 4,
+            "mate": 5,
+            "move": {
+              "piece": "q",
+              "to": "h3"
+            },
+            "ply": 89,
+            "reply": {
+              "capture": "n",
+              "check": true,
+              "piece": "q",
+              "played": true,
+              "san": "Qxd2+",
+              "to": "d2"
+            },
+            "san": "Qh3",
+            "uci": "d3h3"
+          }
+        ],
+        "v": 5
+      },
       "black": "fsgach",
       "createdAt": 1795848729574,
       "lichess": {
+        "createdAt": 1795956571250,
+        "daysPerTurn": 2,
+        "division": {
+          "end": 94,
+          "middle": 20
+        },
         "id": "xeCagUD8",
-        "status": "started"
+        "lastFen": "6k1/5p1p/2p4P/p1p2PpQ/P1P1P1P1/1rb5/3q4/K7 w - - 0 1",
+        "lastMove": "h8c3",
+        "lastMoveAt": 1798560839815,
+        "moves": "Nc3 g6 Nf3 Bg7 d4 d6 Qd3 Nf6 Bg5 O-O h4 Nc6 O-O-O a6 d5 Bf5 e4 Bg4 Bxf6 exf6 dxc6 bxc6 Be2 Qe7 Nd4 Bd7 h5 g5 h6 Bh8 Qf3 Rfb8 a3 Ra7 Nf5 Qe5 Bc4 Qc5 Bb3 Qe5 Qe3 Rab7 Nd4 c5 Nf3 Qe7 Nd5 Qe8 Nd2 Ba4 Bxa4 Qxa4 Nc3 Qc6 b3 Re8 g4 Qd7 Rdg1 c6 f4 d5 Qg3 d4 Ne2 Rd8 f5 Qe7 Kb2 a5 a4 Rb4 c4 Qb7 Ra1 Qd7 Rh5 d3 Nc3 Qd4 Qe1 Qe5 Qe3 Rdb8 Qxd3 R4b7 Ra3 Qf4 Qh3 Qxd2+ Ka1 Rxb3 Rxb3 Rxb3 Rxg5+ fxg5 Qh5 Bxc3#",
+        "opening": {
+          "eco": "A00",
+          "name": "Van Geet Opening",
+          "ply": 1
+        },
+        "perf": "correspondence",
+        "players": {
+          "black": {
+            "provisional": true,
+            "rating": 1619,
+            "ratingDiff": 7,
+            "user": {
+              "id": "fsgach",
+              "name": "fsgach"
+            }
+          },
+          "white": {
+            "provisional": true,
+            "rating": 774,
+            "ratingDiff": -14,
+            "user": {
+              "id": "scarsoforteh",
+              "name": "scarsoforteh"
+            }
+          }
+        },
+        "rated": true,
+        "source": "friend",
+        "speed": "correspondence",
+        "status": "mate",
+        "variant": "standard",
+        "winner": "black"
       },
       "round": "4",
       "url": "https://lichess.org/game/xeCagUD8",
@@ -4524,15 +4793,608 @@
       "white": "luca_sgarbossa"
     },
     {
+      "analysis": {
+        "at": "2026-12-29T18:51:57.084Z",
+        "best": [
+          {
+            "after": 91,
+            "color": "white",
+            "fen": "4k1nr/pp3ppp/4p3/1P2P3/8/4PN2/1r4PP/R4RK1 w k - 0 19",
+            "gap": 28,
+            "move": {
+              "capture": "p",
+              "piece": "r",
+              "to": "a7"
+            },
+            "ply": 37,
+            "san": "Rxa7",
+            "uci": "a1a7"
+          },
+          {
+            "after": 90,
+            "color": "white",
+            "fen": "8/4k1pR/4p3/1p5P/6RK/3nP3/7r/8 w - - 2 36",
+            "gap": 25,
+            "move": {
+              "piece": "k",
+              "to": "g3"
+            },
+            "ply": 71,
+            "san": "Kg3",
+            "uci": "h4g3"
+          },
+          {
+            "after": 46,
+            "color": "black",
+            "fen": "6R1/7P/4p1R1/1p3k2/8/3nP1K1/8/7r b - - 6 48",
+            "gain": 1,
+            "gap": 27,
+            "move": {
+              "capture": "p",
+              "piece": "r",
+              "to": "h7"
+            },
+            "ply": 96,
+            "san": "Rxh7",
+            "uci": "h1h7"
+          },
+          {
+            "after": 50,
+            "alt": {
+              "gain": 3
+            },
+            "color": "black",
+            "fen": "5R2/8/4p3/1p2k1R1/8/3nP1K1/8/7r b - - 5 51",
+            "gap": 40,
+            "move": {
+              "piece": "k",
+              "to": "e4"
+            },
+            "ply": 102,
+            "san": "Ke4",
+            "uci": "e5e4"
+          },
+          {
+            "after": 86,
+            "color": "white",
+            "fen": "8/8/4p3/1p6/6R1/3n1RK1/4k3/7r w - - 2 54",
+            "gap": 38,
+            "move": {
+              "check": true,
+              "piece": "r",
+              "to": "e4"
+            },
+            "ply": 107,
+            "san": "Re4+",
+            "uci": "g4e4"
+          },
+          {
+            "after": 86,
+            "color": "black",
+            "fen": "8/8/4p3/1p6/8/3R2K1/2k2R2/1r6 b - - 2 57",
+            "gain": 5,
+            "gap": 83,
+            "move": {
+              "capture": "r",
+              "piece": "k",
+              "to": "d3"
+            },
+            "ply": 114,
+            "san": "Kxd3",
+            "uci": "c2d3"
+          }
+        ],
+        "chances": [],
+        "curve": [
+          53,
+          53,
+          52,
+          52,
+          52,
+          54,
+          54,
+          48,
+          52,
+          48,
+          59,
+          59,
+          68,
+          68,
+          68,
+          68,
+          73,
+          60,
+          73,
+          12,
+          60,
+          61,
+          60,
+          64,
+          63,
+          62,
+          63,
+          66,
+          65,
+          68,
+          68,
+          68,
+          69,
+          71,
+          70,
+          56,
+          91,
+          91,
+          92,
+          92,
+          92,
+          92,
+          93,
+          94,
+          98,
+          80,
+          86,
+          62,
+          88,
+          83,
+          83,
+          83,
+          82,
+          83,
+          86,
+          83,
+          87,
+          87,
+          90,
+          90,
+          91,
+          90,
+          91,
+          91,
+          91,
+          91,
+          91,
+          71,
+          76,
+          65,
+          90,
+          90,
+          91,
+          91,
+          93,
+          92,
+          92,
+          91,
+          92,
+          92,
+          92,
+          92,
+          92,
+          92,
+          92,
+          92,
+          95,
+          96,
+          97,
+          97,
+          97,
+          97,
+          97,
+          94,
+          94,
+          55,
+          54,
+          53,
+          51,
+          51,
+          51,
+          51,
+          50,
+          51,
+          85,
+          85,
+          85,
+          86,
+          86,
+          86,
+          93,
+          98,
+          98,
+          15,
+          14,
+          12,
+          13,
+          12,
+          14,
+          12,
+          13,
+          12,
+          13,
+          12,
+          12,
+          11,
+          11,
+          9,
+          9,
+          9,
+          8,
+          8,
+          8,
+          8,
+          8,
+          8,
+          7,
+          6,
+          6,
+          4,
+          5,
+          4,
+          5,
+          4,
+          4,
+          4,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          0,
+          0
+        ],
+        "engine": "Stockfish 19",
+        "id": "TcZd3J4b",
+        "missed": [],
+        "nodes": 600000,
+        "phases": {
+          "end": 33,
+          "middle": 27
+        },
+        "promotions": [],
+        "swings": 9,
+        "turns": [
+          {
+            "after": 12,
+            "before": 73,
+            "bestMove": {
+              "piece": "p",
+              "to": "e6"
+            },
+            "bestSan": "e6",
+            "bestUci": "e5e6",
+            "color": "white",
+            "fen": "r2qkbnr/pp1bpppp/8/2Q1P3/8/N4N2/PPP2PPP/R1B1K2R w KQkq - 1 10",
+            "gain": 3,
+            "move": {
+              "piece": "n",
+              "to": "b5"
+            },
+            "ply": 19,
+            "reply": {
+              "check": true,
+              "piece": "q",
+              "played": false,
+              "san": "Qa5+",
+              "to": "a5"
+            },
+            "san": "Nb5",
+            "uci": "a3b5"
+          },
+          {
+            "after": 40,
+            "before": 88,
+            "bestMove": {
+              "check": true,
+              "piece": "q",
+              "to": "a5"
+            },
+            "bestSan": "Qa5+",
+            "bestUci": "d8a5",
+            "color": "black",
+            "fen": "r2qkbnr/pp1bpppp/8/1NQ1P3/8/5N2/PPP2PPP/R1B1K2R b KQkq - 2 10",
+            "move": {
+              "piece": "r",
+              "to": "c8"
+            },
+            "ply": 20,
+            "reply": {
+              "piece": "q",
+              "played": true,
+              "san": "Qb4",
+              "to": "b4"
+            },
+            "san": "Rc8",
+            "uci": "a8c8"
+          },
+          {
+            "after": 9,
+            "before": 44,
+            "bestMove": {
+              "piece": "n",
+              "to": "e7"
+            },
+            "bestSan": "Ne7",
+            "bestUci": "g8e7",
+            "color": "black",
+            "fen": "4k1nr/pp3ppp/4p3/1P2P3/8/4PN2/1Pr3PP/R4RK1 b k - 1 18",
+            "move": {
+              "capture": "p",
+              "piece": "r",
+              "to": "b2"
+            },
+            "ply": 36,
+            "reply": {
+              "capture": "p",
+              "piece": "r",
+              "played": true,
+              "san": "Rxa7",
+              "to": "a7"
+            },
+            "san": "Rxb2",
+            "uci": "c2b2"
+          },
+          {
+            "after": 62,
+            "before": 86,
+            "bestMove": {
+              "check": true,
+              "piece": "r",
+              "to": "d1"
+            },
+            "bestSan": "Rd1+",
+            "bestUci": "c1d1",
+            "color": "white",
+            "fen": "R5nr/1p1k2pp/4pP2/6r1/8/4P3/6PP/2R3K1 w - - 0 24",
+            "move": {
+              "piece": "p",
+              "to": "h4"
+            },
+            "ply": 47,
+            "reply": {
+              "capture": "p",
+              "piece": "n",
+              "played": false,
+              "san": "Nxf6",
+              "to": "f6"
+            },
+            "san": "h4",
+            "uci": "h2h4"
+          },
+          {
+            "after": 12,
+            "before": 38,
+            "bestMove": {
+              "capture": "p",
+              "piece": "n",
+              "to": "f6"
+            },
+            "bestSan": "Nxf6",
+            "bestUci": "g8f6",
+            "color": "black",
+            "fen": "R5nr/1p1k2pp/4pP2/6r1/7P/4P3/6P1/2R3K1 b - - 0 24",
+            "gain": 4,
+            "move": {
+              "piece": "r",
+              "to": "g4"
+            },
+            "ply": 48,
+            "reply": {
+              "check": true,
+              "piece": "r",
+              "played": false,
+              "san": "Rd1+",
+              "to": "d1"
+            },
+            "san": "Rg4",
+            "uci": "g5g4"
+          },
+          {
+            "after": 10,
+            "before": 35,
+            "bestMove": {
+              "capture": "r",
+              "check": true,
+              "piece": "r",
+              "to": "g4"
+            },
+            "bestSan": "Rxg4+",
+            "bestUci": "g2g4",
+            "color": "black",
+            "fen": "8/4k1pR/4p3/1p5P/6RK/3nP3/6r1/8 b - - 1 35",
+            "move": {
+              "check": true,
+              "piece": "r",
+              "to": "h2"
+            },
+            "ply": 70,
+            "reply": {
+              "piece": "k",
+              "played": true,
+              "san": "Kg3",
+              "to": "g3"
+            },
+            "san": "Rh2+",
+            "uci": "g2h2"
+          },
+          {
+            "after": 55,
+            "before": 94,
+            "bestMove": {
+              "piece": "r",
+              "to": "g4"
+            },
+            "bestSan": "Rg4",
+            "bestUci": "g6g4",
+            "color": "white",
+            "fen": "8/6RP/4p1R1/1p3k2/8/3nP1K1/8/7r w - - 5 48",
+            "gain": 1,
+            "move": {
+              "piece": "r",
+              "to": "g8"
+            },
+            "ply": 95,
+            "reply": {
+              "capture": "p",
+              "piece": "r",
+              "played": true,
+              "san": "Rxh7",
+              "to": "h7"
+            },
+            "san": "Rg8",
+            "uci": "g7g8"
+          },
+          {
+            "after": 15,
+            "before": 49,
+            "bestMove": {
+              "piece": "k",
+              "to": "e5"
+            },
+            "bestSan": "Ke5",
+            "bestUci": "e4e5",
+            "color": "black",
+            "fen": "5R2/8/4p3/1p6/4k1R1/3nP1K1/8/7r b - - 7 52",
+            "move": {
+              "capture": "p",
+              "piece": "k",
+              "to": "e3"
+            },
+            "ply": 104,
+            "reply": {
+              "check": true,
+              "piece": "r",
+              "played": true,
+              "san": "Rf3+",
+              "to": "f3"
+            },
+            "san": "Kxe3",
+            "uci": "e4e3"
+          },
+          {
+            "after": 15,
+            "before": 98,
+            "bestMove": {
+              "check": true,
+              "piece": "r",
+              "to": "c3"
+            },
+            "bestSan": "Rc3+",
+            "bestUci": "d3c3",
+            "color": "white",
+            "fen": "8/8/4p3/1p6/8/3R1RK1/2k5/1r6 w - - 1 57",
+            "gain": 5,
+            "move": {
+              "check": true,
+              "piece": "r",
+              "to": "f2"
+            },
+            "ply": 113,
+            "reply": {
+              "capture": "r",
+              "piece": "k",
+              "played": true,
+              "san": "Kxd3",
+              "to": "d3"
+            },
+            "san": "Rf2+",
+            "uci": "f3f2"
+          }
+        ],
+        "v": 5
+      },
       "black": "giords",
       "createdAt": 1797145043759,
       "lichess": {
+        "createdAt": 1797177702903,
+        "daysPerTurn": 2,
+        "division": {
+          "end": 33,
+          "middle": 27
+        },
         "id": "TcZd3J4b",
-        "status": "started"
+        "lastFen": "8/8/8/5K2/3k4/8/1p1rp3/8 w - - 0 1",
+        "lastMove": "d3d4",
+        "lastMoveAt": 1798570022027,
+        "moves": "e4 c6 d4 d5 e5 Bf5 Na3 Nd7 Nf3 c5 dxc5 Nxc5 Bb5+ Bd7 Qxd5 Bxb5 Qxc5 Bd7 Nb5 Rc8 Qb4 Qb6 a4 e6 Qb3 Bc5 Be3 Bxb5 Qxb5+ Qxb5 axb5 Bxe3 fxe3 Rxc2 O-O Rxb2 Rxa7 Rxb5 Ra8+ Ke7 Rc1 Kd7 Ng5 f6 exf6 Rxg5 h4 Rg4 f7 Nh6 Rxh8 Nxf7 Rxh7 Ne5 Rd1+ Ke7 Rf1 b5 Rf4 Rg3 Kh2 Rg6 h5 Rg5 Kh3 Nd3 Kh4 Rxg2 Rg4 Rh2+ Kg3 Rh1 Kg2 Re1 Rhxg7+ Kf6 R7g6+ Ke7 Rg7+ Kf6 R7g6+ Ke7 h6 Re2+ Kf3 Rf2+ Kg3 Rf1 h7 Rh1 Rg7+ Kf6 R4g6+ Kf5 Rg8 Rxh7 Rg4 Rh1 Rf8+ Ke5 Rg5+ Ke4 Rg4+ Kxe3 Rf3+ Ke2 Re4+ Kd2 Rd4 Rb1 Rdxd3+ Kc2 Rf2+ Kxd3 Rf3+ Ke4 Rf4+ Kd5 Rf2 b4 Rd2+ Ke5 Kf3 Rb3+ Kg4 Ke4 Re2+ Re3 Rb2 b3 Rd2 Rd3 Rf2 e5 Kg5 Ke3 Rf5 e4 Re5 b2 Rb5 Rd2 Kf5 Kf3 Rb3+ e3 Rb4 e2 Rf4+ Ke3 Re4+ Kd3 Rd4+ Kxd4",
+        "opening": {
+          "eco": "B12",
+          "name": "Caro-Kann Defense: Advance Variation",
+          "ply": 5
+        },
+        "perf": "correspondence",
+        "players": {
+          "black": {
+            "rating": 1654,
+            "ratingDiff": 24,
+            "user": {
+              "flair": "activity.xmas-lichess-horsey",
+              "id": "giords",
+              "name": "giords",
+              "patron": true,
+              "patronColor": 10
+            }
+          },
+          "white": {
+            "provisional": true,
+            "rating": 1673,
+            "ratingDiff": -126,
+            "user": {
+              "flair": "food-drink.rice-ball",
+              "id": "matepaco",
+              "name": "matepaco"
+            }
+          }
+        },
+        "rated": true,
+        "source": "friend",
+        "speed": "correspondence",
+        "status": "resign",
+        "variant": "standard",
+        "winner": "black"
       },
       "round": "5",
       "url": "https://lichess.org/game/TcZd3J4b",
       "white": "matepaco"
+    },
+    {
+      "black": "luca_sgarbossa",
+      "createdAt": 1798572730604,
+      "expiresAt": 1798745530604,
+      "lichess": {
+        "id": "fDmFeBYt",
+        "status": "started"
+      },
+      "round": "6",
+      "url": "https://lichess.org/game/fDmFeBYt",
+      "white": "battimat"
+    },
+    {
+      "black": "frasal",
+      "createdAt": 1798572730674,
+      "expiresAt": 1798745530674,
+      "round": "6",
+      "url": "https://lichess.org/game/ND0W0udU",
+      "white": "drake097"
+    },
+    {
+      "black": "matepaco",
+      "createdAt": 1798572730528,
+      "expiresAt": 1798745530528,
+      "lichess": {
+        "id": "ORFPoO0p",
+        "status": "started"
+      },
+      "round": "6",
+      "url": "https://lichess.org/game/ORFPoO0p",
+      "white": "fsgach"
+    },
+    {
+      "black": "scarsoforteh",
+      "createdAt": 1798572730744,
+      "expiresAt": 1798745530744,
+      "round": "6",
+      "url": "https://lichess.org/game/Wmvu3Nit",
+      "white": "giords"
     }
   ],
   "media": {
@@ -5886,6 +6748,10 @@
       {
         "at": 1798412400000,
         "round": "5"
+      },
+      {
+        "at": 1799794800000,
+        "round": "6"
       }
     ],
     "rulesText": "",
