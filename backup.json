@@ -5372,6 +5372,10 @@
       "black": "frasal",
       "createdAt": 1798572730674,
       "expiresAt": 1798745530674,
+      "lichess": {
+        "id": "ND0W0udU",
+        "status": "started"
+      },
       "round": "6",
       "url": "https://lichess.org/game/ND0W0udU",
       "white": "drake097"
@@ -5392,6 +5396,10 @@
       "black": "scarsoforteh",
       "createdAt": 1798572730744,
       "expiresAt": 1798745530744,
+      "lichess": {
+        "id": "Wmvu3Nit",
+        "status": "started"
+      },
       "round": "6",
       "url": "https://lichess.org/game/Wmvu3Nit",
       "white": "giords"
