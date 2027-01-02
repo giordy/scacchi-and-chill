@@ -5369,12 +5369,173 @@
       "white": "battimat"
     },
     {
+      "analysis": {
+        "at": "2027-01-01T17:11:50.915Z",
+        "best": [
+          {
+            "after": 76,
+            "alt": {
+              "gain": 1
+            },
+            "color": "white",
+            "fen": "r2q1rk1/1bp2ppp/p1n2n2/1pbpN3/4P3/2P5/PPBPQPPP/RNB2RK1 w - - 0 10",
+            "gap": 27,
+            "move": {
+              "capture": "n",
+              "piece": "n",
+              "to": "c6"
+            },
+            "ply": 19,
+            "san": "Nxc6",
+            "uci": "e5c6"
+          }
+        ],
+        "chances": [],
+        "curve": [
+          53,
+          53,
+          52,
+          52,
+          51,
+          52,
+          52,
+          50,
+          51,
+          49,
+          51,
+          48,
+          49,
+          49,
+          49,
+          49,
+          50,
+          48,
+          79,
+          76,
+          76,
+          76,
+          87,
+          86,
+          87,
+          84,
+          84,
+          84,
+          85,
+          85,
+          84,
+          79,
+          85,
+          87,
+          88,
+          87,
+          94,
+          94,
+          95,
+          95,
+          95,
+          95,
+          95,
+          95,
+          97,
+          97,
+          97,
+          97,
+          98,
+          98,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "engine": "Stockfish 19",
+        "id": "ND0W0udU",
+        "missed": [],
+        "nodes": 600000,
+        "phases": {
+          "middle": 29
+        },
+        "promotions": [],
+        "swings": 1,
+        "turns": [
+          {
+            "after": 21,
+            "before": 52,
+            "bestMove": {
+              "capture": "n",
+              "piece": "n",
+              "to": "e5"
+            },
+            "bestSan": "Nxe5",
+            "bestUci": "c6e5",
+            "color": "black",
+            "fen": "r2q1rk1/1bpp1ppp/p1n2n2/1pb1N3/4P3/2P5/PPBPQPPP/RNB2RK1 b - - 0 9",
+            "move": {
+              "piece": "p",
+              "to": "d5"
+            },
+            "ply": 18,
+            "reply": {
+              "capture": "n",
+              "piece": "n",
+              "played": true,
+              "san": "Nxc6",
+              "to": "c6"
+            },
+            "san": "d5",
+            "uci": "d7d5"
+          }
+        ],
+        "v": 5
+      },
       "black": "frasal",
       "createdAt": 1798572730674,
       "expiresAt": 1798745530674,
       "lichess": {
+        "createdAt": 1798624119958,
+        "daysPerTurn": 2,
+        "division": {
+          "middle": 29
+        },
         "id": "ND0W0udU",
-        "status": "started"
+        "lastFen": "1r3rk1/5p1p/p4PpQ/2pp2q1/3P4/2P5/P1B3PP/5R1K w - - 0 1",
+        "lastMove": "e3g5",
+        "lastMoveAt": 1798823107951,
+        "moves": "e4 e5 Nf3 Nc6 Bb5 Nf6 Qe2 a6 Ba4 Bc5 c3 O-O O-O b5 Bc2 Bb7 Nxe5 d5 Nxc6 Bxc6 e5 Nd7 d4 Be7 Qd3 g6 Bh6 Re8 f4 b4 Qh3 Bf8 Nd2 bxc3 bxc3 Nb6 f5 Bd7 Bxf8 Rxf8 Qh6 Bxf5 Rxf5 Qe7 Rf6 Nd7 Raf1 Rab8 Nf3 Nxf6 Ng5 c5 exf6 Qe3+ Kh1 Qxg5",
+        "opening": {
+          "eco": "C65",
+          "name": "Ruy Lopez: Berlin Defense",
+          "ply": 6
+        },
+        "perf": "correspondence",
+        "players": {
+          "black": {
+            "provisional": true,
+            "rating": 1826,
+            "ratingDiff": -88,
+            "user": {
+              "id": "frasal",
+              "name": "frasal"
+            }
+          },
+          "white": {
+            "provisional": true,
+            "rating": 1818,
+            "ratingDiff": 67,
+            "user": {
+              "id": "drake097",
+              "name": "drake097"
+            }
+          }
+        },
+        "rated": true,
+        "source": "friend",
+        "speed": "correspondence",
+        "status": "resign",
+        "variant": "standard",
+        "winner": "white"
       },
       "round": "6",
       "url": "https://lichess.org/game/ND0W0udU",
