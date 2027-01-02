@@ -31,7 +31,7 @@ const DAY = 24 * 3600 * 1000;
 function timedGame(g: FinishedGame): TimedGame | null {
   const s = g.state;
   const plies = pliesOf(s);
-  if (!s.createdAt || !s.lastMoveAt || plies === 0 || s.lastMoveAt < s.createdAt) return null;
+  if (!s.createdAt || !s.lastMoveAt || plies === 0 || s.lastMoveAt <= s.createdAt) return null;
   return { white: g.white, black: g.black, ms: s.lastMoveAt - s.createdAt, plies };
 }
 
@@ -67,36 +67,104 @@ function solve(M: number[][]): number[] | null {
 }
 
 // Every game's time per half-move is about the average of its two players' own times
-// (t_white + t_black = 2 · time / half-moves). A least-squares fit weighted by game length gives
-// each player's own time per move, separating it from the opponents'. Alone, with few games, that
-// fit reproduces every game exactly and throws the times to the extremes (even below zero), so
-// each player is also pulled towards the season average, with the weight of PRIOR_PLIES
-// half-moves. Null when the games do not pin it down (too few games, or a schedule where the
-// players split into two groups that only met across, so the times cannot be told apart).
+// ((t_white + t_black) / 2 ≈ time / half-moves). Fitting in log-time with t_i = exp(x_i) > 0
+// minimizes relative error weighted by game length, so every estimate is strictly positive and a
+// single very slow game does not pull a fast opponent below zero. Each player is also pulled
+// towards the season's geometric mean with the weight of PRIOR_PLIES half-moves. Null when the
+// games do not pin it down (too few games, or a schedule where the players split into two groups
+// that only met across, so the times cannot be told apart).
 export function estimateMoveTimes(games: TimedGame[]): Map<string, number> | null {
-  const handles = [...new Set(games.flatMap((g) => [g.white, g.black]))];
+  const valid = games.filter((g) => g.ms > 0 && g.plies > 0);
+  const handles = [...new Set(valid.flatMap((g) => [g.white, g.black]))];
   const n = handles.length;
-  if (n < 2 || games.length < n) return null;
+  if (n < 2 || valid.length < n) return null;
   const idx = new Map(handles.map((h, i) => [h, i]));
-  // Normal equations M·t = r, with r in the last column
+  // Whether the games alone tell the players apart (non-singular signless Laplacian)
   const M = handles.map(() => Array(n + 1).fill(0) as number[]);
-  games.forEach((g) => {
+  valid.forEach((g) => {
     const pair = [idx.get(g.white)!, idx.get(g.black)!];
     pair.forEach((i) => {
       pair.forEach((j) => (M[i][j] += g.plies));
       M[i][n] += 2 * g.ms;
     });
   });
-  // Whether the games alone tell the players apart
-  if (!solve(M.map((row) => [...row]))) return null;
-  // Average time per own move over the whole season, as the prior
-  const mean = games.reduce((s, g) => s + g.ms, 0) / games.reduce((s, g) => s + g.plies, 0);
-  M.forEach((row, i) => {
-    row[i] += PRIOR_PLIES;
-    row[n] += PRIOR_PLIES * mean;
-  });
-  const t = solve(M)!;
-  return new Map(handles.map((h, i) => [h, t[i]]));
+  if (!solve(M)) return null;
+
+  const entries = valid.map((g) => ({
+    i: idx.get(g.white)!,
+    j: idx.get(g.black)!,
+    plies: g.plies,
+    obs: Math.log(g.ms / g.plies),
+  }));
+  const totalPlies = entries.reduce((s, e) => s + e.plies, 0);
+  const logMean = entries.reduce((s, e) => s + e.plies * e.obs, 0) / totalPlies;
+  // In log-space each player's Hessian weight per ply is (t_i / (t_i + t_j))^2 — 1/4 between equal
+  // paces, much smaller for a fast player facing slow opponents — so dividing PRIOR_PLIES by 16
+  // keeps the prior strong with few games without biasing fast players once games accumulate.
+  const prior = PRIOR_PLIES / 16;
+
+  const loss = (x: number[]): number => {
+    let sum = 0;
+    for (const e of entries) {
+      const m = Math.max(x[e.i], x[e.j]);
+      const pred = m + Math.log((Math.exp(x[e.i] - m) + Math.exp(x[e.j] - m)) / 2);
+      const r = pred - e.obs;
+      sum += e.plies * r * r;
+    }
+    for (let i = 0; i < n; i++) {
+      const d = x[i] - logMean;
+      sum += prior * d * d;
+    }
+    return 0.5 * sum;
+  };
+
+  // Damped Gauss-Newton: H = J^T W J + prior·I is strictly positive definite
+  let x = Array(n).fill(logMean) as number[];
+  let curLoss = loss(x);
+  for (let iter = 0; iter < 100; iter++) {
+    const H = handles.map(() => Array(n + 1).fill(0) as number[]);
+    for (const e of entries) {
+      const m = Math.max(x[e.i], x[e.j]);
+      const ei = Math.exp(x[e.i] - m);
+      const ej = Math.exp(x[e.j] - m);
+      const sumE = ei + ej;
+      const pred = m + Math.log(sumE / 2);
+      const r = pred - e.obs;
+      const wi = ei / sumE;
+      const wj = ej / sumE;
+      H[e.i][e.i] += e.plies * wi * wi;
+      H[e.j][e.j] += e.plies * wj * wj;
+      H[e.i][e.j] += e.plies * wi * wj;
+      H[e.j][e.i] += e.plies * wi * wj;
+      H[e.i][n] -= e.plies * r * wi;
+      H[e.j][n] -= e.plies * r * wj;
+    }
+    for (let i = 0; i < n; i++) {
+      H[i][i] += prior;
+      H[i][n] -= prior * (x[i] - logMean);
+    }
+    const dx = solve(H);
+    if (!dx) break;
+    const maxStep = Math.max(...dx.map(Math.abs));
+    if (maxStep < 1e-8) break;
+    let step = 1;
+    let next = x;
+    let nextLoss = curLoss;
+    while (step >= 1e-6) {
+      const candidate = x.map((v, i) => v + step * dx[i]);
+      const candLoss = loss(candidate);
+      if (candLoss < curLoss) {
+        next = candidate;
+        nextLoss = candLoss;
+        break;
+      }
+      step *= 0.5;
+    }
+    if (next === x) break;
+    x = next;
+    curLoss = nextLoss;
+  }
+  return new Map(handles.map((h, i) => [h, Math.exp(x[i])]));
 }
 
 

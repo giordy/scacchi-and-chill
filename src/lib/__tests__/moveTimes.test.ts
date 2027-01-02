@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectFinishedGames, playerMoveTimes } from '../moveTimes';
+import { collectFinishedGames, estimateMoveTimes, playerMoveTimes } from '../moveTimes';
 import { HistoryGame, LichessExportGame } from '../../types';
 
 const players = ['anna', 'bruno', 'carla'].map((h) => ({ handle: h, name: h }));
@@ -76,5 +76,59 @@ describe('playerMoveTimes', () => {
   });
   it('is empty when the games cannot tell the players apart', () => {
     expect(playerMoveTimes(season().slice(0, 1)).size).toBe(0);
+  });
+  it('stays strictly positive even when a slow outlier game dominates absolute hours', () => {
+    // Mirrors a real-season failure mode: Anna and Fabio play very fast against each other,
+    // while Stefano is an order of magnitude slower and had an unusually long game with Fabio.
+    // Linear least squares pushed Anna below zero; the log-additive fit keeps everyone positive.
+    const four = ['anna', 'fabio', 'stefano', 'luca'].map((h) => ({ handle: h, name: h }));
+    const moves60 = Array.from({ length: 60 }, () => 'e4').join(' ');
+    const m = (round: string, white: string, black: string, avgHours: number) =>
+      g(round, white, black, { moves: moves60, lastMoveAt: 1000 + Math.round(60 * avgHours * H) });
+    const history = [
+      m('1', 'anna', 'fabio', 0.5),
+      m('2', 'anna', 'stefano', 2.0),
+      m('3', 'anna', 'luca', 1.6),
+      m('4', 'fabio', 'stefano', 7.4),
+      m('5', 'fabio', 'luca', 2.1),
+      m('6', 'luca', 'stefano', 5.5),
+    ];
+    const t = playerMoveTimes(collectFinishedGames(four, history, {}));
+    expect(t.size).toBe(4);
+    for (const ms of t.values()) {
+      expect(Number.isFinite(ms)).toBe(true);
+      expect(ms).toBeGreaterThan(0);
+    }
+    expect(t.get('anna')!).toBeLessThan(t.get('luca')!);
+    expect(t.get('luca')!).toBeLessThan(t.get('stefano')!);
+  });
+  it('ignores zero-duration games without producing NaN or Infinity', () => {
+    const zero = g('7', 'anna', 'bruno', { lastMoveAt: 1000 }); // lastMoveAt === createdAt
+    const t = playerMoveTimes(season([zero]));
+    expect(t.size).toBe(3);
+    for (const ms of t.values()) {
+      expect(Number.isFinite(ms)).toBe(true);
+      expect(ms).toBeGreaterThan(0);
+    }
+    expect(
+      estimateMoveTimes([
+        { white: 'anna', black: 'bruno', plies: 10, ms: 0 },
+        { white: 'bruno', black: 'carla', plies: 10, ms: 20 * H },
+        { white: 'carla', black: 'anna', plies: 10, ms: 30 * H },
+      ])
+    ).toBeNull();
+  });
+  it('is scale-invariant across game durations', () => {
+    const base = [
+      { white: 'anna', black: 'bruno', plies: 40, ms: 40 * H },
+      { white: 'bruno', black: 'carla', plies: 60, ms: 180 * H },
+      { white: 'carla', black: 'anna', plies: 50, ms: 100 * H },
+    ];
+    const scaled = base.map((x) => ({ ...x, ms: x.ms * 3 }));
+    const a = estimateMoveTimes(base)!;
+    const b = estimateMoveTimes(scaled)!;
+    for (const [h, ms] of a) {
+      expect(b.get(h)! / ms).toBeCloseTo(3, 5);
+    }
   });
 });
